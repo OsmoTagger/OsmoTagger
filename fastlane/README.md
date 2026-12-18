@@ -13,6 +13,22 @@ For _fastlane_ installation instructions, see [Installing _fastlane_](https://do
 
 # Available Actions
 
+### release_status
+
+```sh
+[bundle exec] fastlane release_status
+```
+
+Read the iOS release, TestFlight builds and signing status for OsmoTagger
+
+### create_store_profile
+
+```sh
+[bundle exec] fastlane create_store_profile
+```
+
+Create and install an iOS App Store profile for an existing distribution certificate
+
 ### metadata
 
 ```sh
@@ -27,7 +43,15 @@ For _fastlane_ installation instructions, see [Installing _fastlane_](https://do
 [bundle exec] fastlane beta
 ```
 
+Archive OpenStreetEditor with the installed App Store profile and upload to TestFlight
 
+### upload_beta
+
+```sh
+[bundle exec] fastlane upload_beta
+```
+
+Upload a signed OsmoTagger IPA and set What to Test without submitting for review
 
 ### screenshots
 

@@ -48,7 +48,7 @@ class SettingsViewController: SheetViewController, UITableViewDelegate, UITableV
         let osmiumText = "Data conversion by Osmium"
         let josmText = "Presets and images from JOSM"
         let second = SettingsTableData(name: "Credits", items: [
-            SettingsCellData(icon: "osmIcon.jpg", text: osmText, link: "https://www.openstreetmap.org/"),
+            SettingsCellData(icon: "osmIcon.jpg", text: osmText, link: "https://www.openstreetmap.org/copyright"),
             SettingsCellData(icon: "globusIcon.png", text: glText, link: "https://globus.software/"),
             SettingsCellData(icon: "osmiumIcon.png", text: osmiumText, link: "https://osmcode.org/"),
             SettingsCellData(icon: "josmIcon.png", text: josmText, link: "https://josm.openstreetmap.de/"),

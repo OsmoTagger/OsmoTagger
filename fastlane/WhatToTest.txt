@@ -1,0 +1,5 @@
+Please try the new opening hours editor, especially split shifts, overnight hours and holiday closures. Check that complex schedules keep their original text.
+
+Try placing a point, finding a preset by tag and filling in an empty field. Undo a change, reopen the app and check your drafts. Compare the old and new values and select a few edits for publication.
+
+You can test these steps without publishing. Only publish verified edits to OpenStreetMap.

@@ -7,6 +7,8 @@ final class MapViewController: UIViewController {
     private let screenManager = ScreenManager()
     private let settings = AppSettings.settings
     private let mapView = GLMapView()
+    private let statusBackdrop = UIView()
+    private let statusFade = CAGradientLayer()
     private let locationManager = CLLocationManager()
     private let userLocation: GLMapUserLocation? = {
         guard let path = Bundle.main.path(forResource: "circle_location", ofType: "svg"),
@@ -35,6 +37,15 @@ final class MapViewController: UIViewController {
         GLMapManager.shared.tileDownloadingAllowed = !settings.mapAPIKey.isEmpty
         mapView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(mapView)
+        // On iPad the map extends unobstructed behind the status bar.
+        if traitCollection.userInterfaceIdiom == .phone {
+            statusBackdrop.backgroundColor = .systemBackground
+            statusBackdrop.isUserInteractionEnabled = false
+            statusFade.colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
+            statusFade.locations = [0, 0.55, 1]
+            statusBackdrop.layer.mask = statusFade
+            view.addSubview(statusBackdrop)
+        }
         let trailing = mapView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         // Keep the map usable if an iPad window is narrowed with a sidebar open.
         trailing.priority = .defaultHigh
@@ -52,11 +63,18 @@ final class MapViewController: UIViewController {
             guard let self else { return }
             self.selectObject(at: gesture.location(in: self.mapView))
         }
-        screenManager.moveLeftClosure = { [weak self] in
+        var sidebarEdge: NSLayoutConstraint?
+        screenManager.moveLeftClosure = { [weak self] sidebar in
             guard let self else { return }
-            trailing.constant = -self.screenManager.childWidth
+            // Shrink the sidebar before allowing it to cover the map in a narrow window.
+            sidebarEdge = self.mapView.trailingAnchor.constraint(equalTo: sidebar.leadingAnchor)
+            sidebarEdge?.priority = UILayoutPriority(900)
+            sidebarEdge?.isActive = true
         }
-        screenManager.moveRightClosure = { trailing.constant = 0 }
+        screenManager.moveRightClosure = {
+            sidebarEdge?.isActive = false
+            sidebarEdge = nil
+        }
         screenManager.moveUpClosure = { [weak self] in self?.setSheetVisible(true) }
         screenManager.moveDownClosure = { [weak self] in self?.setSheetVisible(false) }
         screenManager.removeTappedObjectsClosure = { [weak self] in
@@ -71,6 +89,14 @@ final class MapViewController: UIViewController {
         }
         settings.serverChanged = { [weak self] in self?.clearSource() }
         setupControls()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard statusBackdrop.superview != nil else { return }
+        let top = view.safeAreaInsets.top
+        statusBackdrop.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: top > 0 ? top + 16 : 0)
+        statusFade.frame = statusBackdrop.bounds
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -175,8 +201,9 @@ final class MapViewController: UIViewController {
         let loadTitle = loading ? "Loading…" : loaded ? "Reload area" : "Load area"
         if downloadButton.configuration?.title != loadTitle {
             downloadButton.configuration?.title = loadTitle
-            downloadButton.configuration?.image = UIImage(systemName: loaded ? "checkmark.circle.fill" : "arrow.down.circle.fill")
-            downloadButton.configuration?.baseForegroundColor = loaded ? .systemGreen : .label
+            downloadButton.configuration?.image = loaded
+                ? UIImage(systemName: "checkmark.circle.fill")?.withTintColor(.systemGreen, renderingMode: .alwaysOriginal)
+                : UIImage(systemName: "arrow.down.circle.fill")
             downloadButton.accessibilityLabel = loadTitle
         }
         crosshair.isHidden = !isPlacing

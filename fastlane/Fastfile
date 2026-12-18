@@ -21,21 +21,119 @@ app_store_connect_api_key(
   key_filepath: "./fastlane/secretKey.p8",
 )
 
+desc "Read the iOS release, TestFlight builds and signing status for OsmoTagger"
+lane :release_status do
+  api = Spaceship::ConnectAPI
+  identifier = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+  app = api.get_apps(filter: { bundleId: identifier }, includes: nil, limit: 1).first
+  UI.user_error!("No App Store Connect record for #{identifier}") unless app
+  UI.message("App #{app.id} #{app.bundle_id} (#{app.primary_locale})")
+  api.get_app_store_versions(app_id: app.id, filter: { platform: "IOS" },
+                             includes: "appStoreVersionLocalizations", limit: 5).to_models.each do |version|
+    locales = Array(version.app_store_version_localizations).map(&:locale)
+    UI.message("Store #{version.version_string} #{version.app_store_state} #{locales.join(', ')}")
+  end
+  api.get_builds(filter: { app: app.id },
+                 includes: "preReleaseVersion", sort: "-uploadedDate", limit: 5).to_models.each do |build|
+    UI.message("Build #{build.pre_release_version.platform} #{build.pre_release_version.version} (#{build.version}) #{build.processing_state} #{build.uploaded_date}")
+  end
+  bundle = api.get_bundle_ids(filter: { identifier: identifier }, limit: 1).first
+  UI.user_error!("No registered bundle for #{identifier}") unless bundle
+  UI.message("Registered bundle #{bundle.id}")
+  api.get_certificates(filter: { certificateType: "DISTRIBUTION,IOS_DISTRIBUTION" }, limit: 50).to_models.each do |cert|
+    fingerprint = OpenSSL::Digest::SHA1.hexdigest(Base64.decode64(cert.certificate_content))
+    UI.message("Distribution certificate #{cert.id} #{fingerprint[0, 10]} expires #{cert.expiration_date}")
+  end
+  profiles = api.get_profiles(filter: { profileType: "IOS_APP_STORE", profileState: "ACTIVE" },
+                              includes: "bundleId,certificates", limit: 200).to_models
+  matching = profiles.select { |profile| profile.bundle_id&.identifier == identifier && profile.valid? }
+  UI.message("Active App Store profiles for #{identifier} = #{matching.size}")
+  matching.each do |profile|
+    UI.message("Profile #{profile.id} #{profile.name} certificates #{profile.certificates.map(&:id).join(', ')}")
+  end
+end
+
+desc "Create and install an iOS App Store profile for an existing distribution certificate"
+lane :create_store_profile do |options|
+  require "tempfile"
+  require "fastlane_core/provisioning_profile"
+  profile = Spaceship::ConnectAPI::Profile.create(
+    name: options.fetch(:name),
+    profile_type: "IOS_APP_STORE",
+    bundle_id_id: options.fetch(:bundle_id),
+    certificate_ids: [options.fetch(:certificate)]
+  )
+  UI.user_error!("Apple did not return an active profile") unless profile&.valid? && profile.profile_content
+  identifier = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+  Tempfile.create(["OsmoTagger", ".mobileprovision"], __dir__) do |file|
+    file.binmode
+    file.write(Base64.strict_decode64(profile.profile_content))
+    file.close
+    provisioning = FastlaneCore::ProvisioningProfile
+    UI.user_error!("Unexpected bundle identifier") unless provisioning.bundle_id(file.path) == identifier
+    provisioning.install(file.path)
+    UI.success("Installed #{profile.name} for #{identifier} until #{profile.expiration_date}")
+  end
+end
+
 lane :metadata do
   deliver(metadata_path: "fastlane/meta",
     skip_metadata: false)
 end
 
+desc "Archive OpenStreetEditor with the installed App Store profile and upload to TestFlight"
 lane :beta do
-  sync_code_signing(type: "appstore", readonly: true)
-  # snapshot
-  build_ios_app(
-    scheme: "OsmoTagger",
-    destination: 'generic/platform=iOS',
-  ) # Build your app - more options available
-  upload_to_testflight(skip_submission:true,
-    skip_waiting_for_build_processing:true
+  ipa = build_ios_app(
+    project: "OsmoTagger.xcodeproj",
+    scheme: "OpenStreetEditor",
+    configuration: "Release",
+    destination: "generic/platform=iOS",
+    export_method: "app-store-connect",
+    export_options: "fastlane/ExportOptions.plist",
+    skip_profile_detection: true,
+    disable_package_automatic_updates: true,
+    output_directory: "build/testflight"
   )
+  upload_beta(ipa: ipa)
+end
+
+desc "Upload a signed OsmoTagger IPA and set What to Test without submitting for review"
+lane :upload_beta do |options|
+  ipa = File.expand_path(options.fetch(:ipa), "..")
+  identifier = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+  UI.user_error!("Missing IPA at #{ipa}") unless File.file?(ipa)
+  info = FastlaneCore::IpaFileAnalyser.fetch_info_plist_file(ipa)
+  UI.user_error!("Unexpected bundle identifier") unless info && info["CFBundleIdentifier"] == identifier
+  %w[GLMAP_API_KEY OSM_CLIENT_ID OSM_CLIENT_SECRET].each do |key|
+    value = info[key].to_s.strip
+    UI.user_error!("Missing #{key} in release build") if value.empty? || value.start_with?("$(")
+  end
+  notes = File.read("WhatToTest.txt").strip
+  UI.user_error!("Write TestFlight notes in fastlane/WhatToTest.txt") if notes.empty?
+  upload_to_testflight(
+    ipa: ipa,
+    app_identifier: identifier,
+    changelog: notes,
+    skip_submission: true,
+    distribute_external: false,
+    skip_waiting_for_build_processing: false,
+    wait_processing_timeout_duration: 1200
+  )
+  # Verify the exact version we uploaded, even when another build arrives concurrently.
+  api = Spaceship::ConnectAPI
+  app = api.get_apps(filter: { bundleId: identifier }, includes: nil, limit: 1).first
+  UI.user_error!("Upload finished but the app record could not be verified") unless app
+  build = api::Build.all(app_id: app.id, platform: "IOS", version: info.fetch("CFBundleShortVersionString"),
+                         build_number: info.fetch("CFBundleVersion"), limit: 1,
+                         includes: "preReleaseVersion,buildBetaDetail,betaBuildLocalizations").first
+  UI.user_error!("Upload finished but the build could not be verified") unless build
+  UI.message("TestFlight #{build.app_version} (#{build.version}) #{build.processing_state}, internal #{build.build_beta_detail&.internal_build_state}")
+  UI.message("https://appstoreconnect.apple.com/apps/#{app.id}/testflight/ios/#{build.id}")
+  if Array(build.beta_build_localizations).any? { |entry| entry.whats_new.to_s.strip == notes }
+    UI.success("Verified What to Test on App Store Connect")
+  else
+    UI.important("The uploaded build does not yet show the requested TestFlight notes")
+  end
 end
 
 lane :screenshots do

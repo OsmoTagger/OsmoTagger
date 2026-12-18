@@ -12,12 +12,13 @@ final class ScreenManager {
     private(set) var navController: SheetNavigationController?
 
     var moveUpClosure: EmptyBlock?
-    var moveLeftClosure: EmptyBlock?
+    var moveLeftClosure: ((UIView) -> Void)?
     var moveRightClosure: EmptyBlock?
     var moveDownClosure: EmptyBlock?
     var removeTappedObjectsClosure: EmptyBlock?
 
-    let childWidth: CGFloat = 320
+    private let minimumSidebarWidth: CGFloat = 320
+    private let preferredSidebarWidth: CGFloat = 400
 
     // MARK: CHANGESET
 
@@ -65,7 +66,7 @@ final class ScreenManager {
             return
         }
         navController = SheetNavigationController(rootViewController: newVC)
-        if parent.traitCollection.userInterfaceIdiom == .pad && parent.view.bounds.width >= childWidth + 320 {
+        if parent.traitCollection.userInterfaceIdiom == .pad && parent.view.bounds.width >= minimumSidebarWidth + 320 {
             slideViewController(parent: parent)
         } else {
             if expanded { navController?.sheetPresentationController?.selectedDetentIdentifier = .large }
@@ -92,7 +93,11 @@ final class ScreenManager {
 
     private func slideViewController(parent: UIViewController) {
         guard let navVC = navController else { return }
-        let childAnchor = navVC.view.trailingAnchor.constraint(equalTo: parent.view.trailingAnchor, constant: childWidth)
+        let childAnchor = navVC.view.trailingAnchor.constraint(equalTo: parent.view.trailingAnchor, constant: preferredSidebarWidth)
+        let preferredWidth = navVC.view.widthAnchor.constraint(equalToConstant: preferredSidebarWidth)
+        preferredWidth.priority = UILayoutPriority(800)
+        let minimumWidth = navVC.view.widthAnchor.constraint(greaterThanOrEqualToConstant: minimumSidebarWidth)
+        minimumWidth.priority = UILayoutPriority(999)
         navVC.view.translatesAutoresizingMaskIntoConstraints = false
         navVC.tapCloseClosure = { [weak navVC, weak self, weak childAnchor, weak parent] in
             guard navVC?.view.isUserInteractionEnabled == true else { return }
@@ -103,7 +108,7 @@ final class ScreenManager {
                       let parent = parent else { return }
                 self.clearSelection()
                 self.moveRightClosure?()
-                childAnchor.constant = self.childWidth
+                childAnchor.constant = self.preferredSidebarWidth
                 parent.view.layoutIfNeeded()
             }, completion: { [weak self, weak navVC] _ in
                 navVC?.willMove(toParent: nil)
@@ -117,14 +122,15 @@ final class ScreenManager {
         NSLayoutConstraint.activate([
             navVC.view.topAnchor.constraint(equalTo: parent.view.topAnchor),
             childAnchor,
-            navVC.view.widthAnchor.constraint(equalToConstant: childWidth),
+            preferredWidth, minimumWidth,
+            navVC.view.widthAnchor.constraint(lessThanOrEqualTo: parent.view.widthAnchor),
             navVC.view.bottomAnchor.constraint(equalTo: parent.view.bottomAnchor),
         ])
         navVC.didMove(toParent: parent)
         parent.view.layoutIfNeeded()
         UIView.animate(withDuration: 0.2, animations: { [weak self, weak childAnchor] in
             guard let self else { return }
-            self.moveLeftClosure?()
+            self.moveLeftClosure?(navVC.view)
             childAnchor?.constant = 0
             parent.view.layoutIfNeeded()
         })

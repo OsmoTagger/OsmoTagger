@@ -1,0 +1,6 @@
+Editing OpenStreetMap is easier in OsmoTagger 2.0.
+
+• Set opening hours by tapping days and times. Add a lunch break, overnight hours or a holiday closure. You can still edit the original OSM text.
+• Line up the crosshair to place a new point. Find presets by name or tag, and pick up where you left off with recent presets.
+• Edit tags in place with suggestions, undo and redo. Empty fields now keep the tag name when you start typing.
+• Your drafts stay on this device. Compare the old and new values, undo individual changes and choose which edits to publish.

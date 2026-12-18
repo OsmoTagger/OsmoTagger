@@ -1,3 +1,4 @@
+import GLMap
 import SwiftUI
 import XCTest
 @testable import OsmoTagger
@@ -649,5 +650,36 @@ extension OsmoTaggerTests {
         XCTAssertFalse(editor.session.canUndo)
         try editor.session.redo()
         XCTAssertEqual(editor.session.tags[WeeklyHours.key], hours)
+    }
+
+    @MainActor
+    func testChangesUseASheetOrResizeBesideTheMap() throws {
+        let root = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController as? MapViewController }.first)
+        let view = try XCTUnwrap(root.view)
+        let map = try XCTUnwrap(view.subviews.first { $0 is GLMapView })
+        let review = try XCTUnwrap(view.subviews.compactMap { $0 as? SavedObjectButton }.first)
+        let initial = view.bounds
+        let position = AppSettings.settings.lastBbox
+        defer {
+            view.bounds = initial
+            view.layoutIfNeeded()
+            AppSettings.settings.lastBbox = position
+        }
+        UIView.performWithoutAnimation { review.sendActions(for: .touchUpInside) }
+        guard root.traitCollection.userInterfaceIdiom == .pad && initial.width >= 640 else {
+            let sheet = try XCTUnwrap(root.presentedViewController as? SheetNavigationController)
+            XCTAssertTrue(sheet.topViewController is SavedNodesViewController)
+            sheet.dismiss(animated: false)
+            return
+        }
+        let sidebar = try XCTUnwrap(root.children.compactMap { $0 as? SheetNavigationController }.first)
+        defer { UIView.performWithoutAnimation { sidebar.tapCloseClosure?() } }
+        for (windowWidth, panelWidth) in [(1024, 400), (680, 360), (640, 320), (540, 320), (375, 320), (900, 400)] {
+            view.bounds.size.width = CGFloat(windowWidth)
+            view.layoutIfNeeded()
+            XCTAssertEqual(map.frame.minY, view.bounds.minY, accuracy: 1)
+            XCTAssertEqual(sidebar.view.frame.width, CGFloat(panelWidth), accuracy: 1)
+            XCTAssertEqual(map.frame.width, CGFloat(max(320, windowWidth - panelWidth)), accuracy: 1)
+        }
     }
 }

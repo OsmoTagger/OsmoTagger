@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F77671D2160E4A36B54F6C28 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F77671D2160E4A36B54F6C29 /* PrivacyInfo.xcprivacy */; };
 		2042BCEB289C696E0026514E /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2042BCEA289C696E0026514E /* AppDelegate.swift */; };
 		2042BCED289C696E0026514E /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2042BCEC289C696E0026514E /* SceneDelegate.swift */; };
 		2042BCEF289C696E0026514E /* MapViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2042BCEE289C696E0026514E /* MapViewController.swift */; };
@@ -106,6 +107,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F77671D2160E4A36B54F6C29 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		2042BCE7289C696E0026514E /* OsmoTagger.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OsmoTagger.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2042BCEA289C696E0026514E /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		2042BCEC289C696E0026514E /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
@@ -274,6 +276,7 @@
 				2042BCF3289C697A0026514E /* Assets.xcassets */,
 				2042BCF5289C697A0026514E /* LaunchScreen.storyboard */,
 				2042BCF8289C697A0026514E /* Info.plist */,
+				F77671D2160E4A36B54F6C29 /* PrivacyInfo.xcprivacy */,
 			);
 			path = OsmoTagger;
 			sourceTree = "<group>";
@@ -482,6 +485,7 @@
 				2042BCE3289C696E0026514E /* Sources */,
 				2042BCE4289C696E0026514E /* Frameworks */,
 				2042BCE5289C696E0026514E /* Resources */,
+				D813FA674B6544699927E267 /* Set build number from Git */,
 			);
 			buildRules = (
 			);
@@ -576,6 +580,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				2042BCF7289C697A0026514E /* LaunchScreen.storyboard in Resources */,
+				F77671D2160E4A36B54F6C28 /* PrivacyInfo.xcprivacy in Resources */,
 				2042BCF4289C697A0026514E /* Assets.xcassets in Resources */,
 				2C24FA502A0AFA6300C9ACA3 /* circle_location.svg in Resources */,
 				2C27010C2A01AB6100A65363 /* Terms of service.md in Resources */,
@@ -585,6 +590,24 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		D813FA674B6544699927E267 /* Set build number from Git */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Set build number from Git";
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\ncd \"$SRCROOT\"\nif [ \"$CONFIGURATION\" = Release ] && [ \"$(git rev-parse --is-shallow-repository)\" = true ]; then\n    echo \"error: A Release build needs the full Git history to calculate CFBundleVersion.\"\n    exit 1\nfi\nbuild=$(git rev-list HEAD --count)\necho \"OsmoTagger $MARKETING_VERSION ($build)\"\n/usr/bin/plutil -replace CFBundleVersion -string \"$build\" \"$SCRIPT_INPUT_FILE_0\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		2042BCE3289C696E0026514E /* Sources */ = {
@@ -841,7 +864,6 @@
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = AS56W2YHKU;
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = AS56W2YHKU;
@@ -861,7 +883,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.globus.osmotagger;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -888,10 +910,9 @@
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = OsmoTagger/OsmoTagger.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
-				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = AS56W2YHKU;
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = AS56W2YHKU;
@@ -911,11 +932,11 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.globus.osmotagger;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "match Development com.globus.osmotagger 1712847536";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "OsmoTagger-AppStore-2026";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "match Development com.globus.osmotagger catalyst";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = YES;
