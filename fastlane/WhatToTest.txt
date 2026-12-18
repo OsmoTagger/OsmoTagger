@@ -1,4 +1,6 @@
-Please try the new opening hours editor, especially split shifts, overnight hours and holiday closures. Check that complex schedules keep their original text.
+Select a building and check that its outline stays aligned with the map when the editor opens. Zoom in, rotate the map, reset north and close the editor. On iPad, also try resizing the window with the editor open.
+
+Try the opening hours editor with split shifts, overnight hours and holiday closures. Check that complex schedules keep their original text.
 
 Try placing a point, finding a preset by tag and filling in an empty field. Undo a change, reopen the app and check your drafts. Compare the old and new values and select a few edits for publication.
 

@@ -682,4 +682,74 @@ extension OsmoTaggerTests {
             XCTAssertEqual(map.frame.width, CGFloat(max(320, windowWidth - panelWidth)), accuracy: 1)
         }
     }
+
+    @MainActor
+    func testBuildingStaysAlignedAboveEditor() async throws {
+        let root = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController as? MapViewController }.first)
+        let map = try XCTUnwrap(root.view.subviews.compactMap { $0 as? GLMapView }.first)
+        let changes = try XCTUnwrap(root.view.subviews.compactMap { $0 as? SavedObjectButton }.first)
+        let controls = try XCTUnwrap(root.view.subviews.compactMap { $0 as? MapZoomButtonsView }.first)
+        let json = """
+        {"type":"Feature","properties":{"building":"residential"},"geometry":{"type":"Polygon",
+         "coordinates":[[[21,52],[21.0005,52],[21.0005,52.0003],[21,52.0003],[21,52]]]}}
+        """
+        let objects = try GLMapVectorObject.createVectorObjects(fromGeoJSONData: Data(json.utf8))
+        let vector = try XCTUnwrap(objects[0] as? GLMapVectorPolygon)
+        let building = OSMAnyObject(type: .multipolygon, id: 6407025, version: 1, changeset: 1, lat: nil, lon: nil,
+                                    tag: [Tag(k: "building", v: "residential")], nd: [], nodes: [:], members: [], vector: vector)
+        let position = AppSettings.settings.lastBbox
+        let center = map.mapCenter, scale = map.mapScale, angle = map.mapAngle
+        defer {
+            map.cancelMapAnimations()
+            map.mapCenter = center
+            map.mapScale = scale
+            map.mapAngle = angle
+            AppSettings.settings.lastBbox = position
+        }
+        map.mapCenter = vector.bbox.center
+        map.mapAngle = 37
+        map.mapZoomLevel = 15
+        UIView.performWithoutAnimation { changes.sendActions(for: .touchUpInside) }
+        let sheet = root.presentedViewController as? SheetNavigationController
+        let nav = try XCTUnwrap(sheet ?? root.children.compactMap { $0 as? SheetNavigationController }.first)
+        nav.sheetPresentationController?.selectedDetentIdentifier = .medium
+        nav.setViewControllers([EditObjectViewController(object: building)], animated: false)
+
+        func checkFocus(aboveSheet: Bool, zoom: Double, angle: Float, line: UInt = #line) async throws {
+            let focus = CGPoint(x: map.bounds.midX, y: aboveSheet ? map.bounds.midY / 2 : map.bounds.midY)
+            for _ in 0 ..< 100 {
+                let state = map.state
+                let point = map.makeDisplayPoint(from: vector.bbox.center)
+                if abs(state.zoom - zoom) < 0.01, abs(state.angle - angle) < 0.01,
+                   abs(point.x - focus.x) < 1, abs(point.y - focus.y) < 1 { break }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            // An offset origin moves markers but leaves GLMap's vector outlines behind.
+            XCTAssertEqual(map.state.origin, CGPoint(x: 0.5, y: 0.5), line: line)
+            XCTAssertEqual(map.state.zoom, zoom, accuracy: 0.01, line: line)
+            XCTAssertEqual(map.state.angle, angle, accuracy: 0.01, line: line)
+            let point = map.makeDisplayPoint(from: vector.bbox.center)
+            XCTAssertEqual(point.x, focus.x, accuracy: 1, line: line)
+            XCTAssertEqual(point.y, focus.y, accuracy: 1, line: line)
+        }
+
+        try await checkFocus(aboveSheet: sheet != nil, zoom: 18, angle: 37)
+        controls.plusButton.sendActions(for: .touchUpInside)
+        try await checkFocus(aboveSheet: sheet != nil, zoom: 19, angle: 37)
+        controls.angleButton.sendActions(for: .touchUpInside)
+        try await checkFocus(aboveSheet: sheet != nil, zoom: 19, angle: 0)
+        if let sheet {
+            sheet.dismiss(animated: false)
+        } else {
+            UIView.performWithoutAnimation { nav.tapCloseClosure?() }
+        }
+        // The sidebar leaves its parent in the animation completion, even without animations.
+        for _ in 0 ..< 100 {
+            if nav.parent == nil, nav.presentingViewController == nil { break }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertNil(nav.parent)
+        XCTAssertNil(nav.presentingViewController)
+        try await checkFocus(aboveSheet: false, zoom: 19, angle: 0)
+    }
 }

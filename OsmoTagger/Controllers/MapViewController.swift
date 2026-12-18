@@ -26,6 +26,7 @@ final class MapViewController: UIViewController {
     private let cancelButton = MapButton(icon: "xmark", label: "Cancel placement")
     private let crosshair = UIImageView(image: UIImage(systemName: "plus.circle.fill"))
     private let pointActions = UIStackView()
+    private var sheetOffset: CGFloat = 0
     private var downloadTask: Task<Void, Never>?
     private var isPlacing = false
     private var locateWhenReady = false
@@ -93,6 +94,9 @@ final class MapViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        if sheetOffset != 0, sheetOffset != mapView.bounds.height / 4 {
+            setSheetVisible(true)
+        }
         guard statusBackdrop.superview != nil else { return }
         let top = view.safeAreaInsets.top
         statusBackdrop.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: top > 0 ? top + 16 : 0)
@@ -170,12 +174,37 @@ final class MapViewController: UIViewController {
         updateControls()
     }
 
-    private func setSheetVisible(_ visible: Bool) {
-        pointActions.isHidden = visible
+    // GLMap 2.3.1 applies a custom mapOrigin to tiles and markers but not to vector
+    // outlines. Keep the renderer centered and pan all layers together instead.
+    private var focusOffset: GLMapPoint {
+        guard sheetOffset != 0 else { return .zero }
+        return mapView.makeMapPoint(fromDisplayDelta: CGPoint(x: 0, y: sheetOffset),
+                                    andMapScale: mapView.mapScale, andMapAngle: mapView.mapAngle)
+    }
+
+    private var mapFocus: GLMapPoint {
+        get {
+            let offset = focusOffset
+            return mapView.mapCenter.add(x: -offset.x, y: -offset.y)
+        }
+        set {
+            let offset = focusOffset
+            mapView.mapCenter = newValue.add(x: offset.x, y: offset.y)
+        }
+    }
+
+    private func keepingFocus(_ change: () -> Void) {
+        let focus = mapFocus
         mapView.animate { animation in
             animation.duration = 0.3
-            self.mapView.mapOrigin = CGPoint(x: 0.5, y: visible ? 0.75 : 0.5)
+            change()
+            self.mapFocus = focus
         }
+    }
+
+    private func setSheetVisible(_ visible: Bool) {
+        pointActions.isHidden = visible
+        keepingFocus { sheetOffset = visible ? mapView.bounds.height / 4 : 0 }
     }
 
     private func highlight(_ vector: GLMapVectorObject?) {
@@ -187,13 +216,13 @@ final class MapViewController: UIViewController {
         let fit = mapView.mapScale(for: vector.bbox, viewSize: size)
         mapView.animate { animation in
             animation.duration = 0.3
-            self.mapView.mapCenter = vector.bbox.center
             if self.mapView.mapZoomLevel < 17 { self.mapView.mapZoomLevel = 18 }
             if fit.isFinite && fit > 0 { self.mapView.mapScale = min(self.mapView.mapScale, fit) }
+            self.mapFocus = vector.bbox.center
         }
     }
 
-    private var hasData: Bool { mapClient.area?.contains(mapView.mapGeoCenter) == true }
+    private var hasData: Bool { mapClient.area?.contains(GLMapGeoPoint(point: mapFocus)) == true }
 
     private func updateControls() {
         let loading = !downloadButton.isEnabled
@@ -242,7 +271,7 @@ final class MapViewController: UIViewController {
 
     @objc private func loadArea() {
         guard downloadTask == nil else { return }
-        let center = mapView.mapGeoCenter
+        let center = GLMapGeoPoint(point: mapFocus)
         downloadTask = Task {
             defer { if !Task.isCancelled { downloadTask = nil } }
             do {
@@ -295,15 +324,15 @@ final class MapViewController: UIViewController {
         if objects.count == 1 {
             screenManager.editObject(parent: self, object: first)
         } else {
-            let center = mapView.makeGeoPoint(fromDisplay: point)
-            mapView.animate { _ in self.mapView.mapGeoCenter = center }
+            let center = mapView.makeMapPoint(fromDisplay: point)
+            mapView.animate { _ in self.mapFocus = center }
             screenManager.openSelectObjectVC(parent: self, objects: objects)
         }
     }
 
-    @objc private func tapPlusButton() { mapView.animate { _ in self.mapView.mapZoomLevel += 1 } }
-    @objc private func tapMinusButton() { mapView.animate { _ in self.mapView.mapZoomLevel -= 1 } }
-    @objc private func resetNorth() { mapView.animate { _ in self.mapView.mapAngle = 0 } }
+    @objc private func tapPlusButton() { keepingFocus { mapView.mapZoomLevel += 1 } }
+    @objc private func tapMinusButton() { keepingFocus { mapView.mapZoomLevel -= 1 } }
+    @objc private func resetNorth() { keepingFocus { mapView.mapAngle = 0 } }
 
     override var keyCommands: [UIKeyCommand]? {
         #if targetEnvironment(macCatalyst)
@@ -423,8 +452,8 @@ extension MapViewController: CLLocationManagerDelegate {
         locateWhenReady = false
         mapView.animate { animation in
             animation.flyToMode = .enabled
-            self.mapView.mapGeoCenter = GLMapGeoPoint(lat: location.coordinate.latitude, lon: location.coordinate.longitude)
             self.mapView.mapZoomLevel = max(17, self.mapView.mapZoomLevel)
+            self.mapFocus = GLMapPoint(lat: location.coordinate.latitude, lon: location.coordinate.longitude)
         }
     }
 }

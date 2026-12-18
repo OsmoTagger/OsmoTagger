@@ -12,6 +12,8 @@
 	<string>$(OSM_DEV_CLIENT_ID)</string>
 	<key>OSM_DEV_CLIENT_SECRET</key>
 	<string>$(OSM_DEV_CLIENT_SECRET)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
