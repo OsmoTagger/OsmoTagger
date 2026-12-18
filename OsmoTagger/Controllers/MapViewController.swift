@@ -158,11 +158,12 @@ final class MapViewController: UIViewController {
         editLayer.setVectorObject(vector, with: MapStyles.editStyle, completion: nil)
         mapView.add(editLayer)
         let size = CGSize(width: mapView.bounds.width * 0.92, height: mapView.bounds.height / 2.2)
-        let scale = min(mapView.mapScale, mapView.mapScale(for: vector.bbox, viewSize: size))
+        let fit = mapView.mapScale(for: vector.bbox, viewSize: size)
         mapView.animate { animation in
             animation.duration = 0.3
             self.mapView.mapCenter = vector.bbox.center
-            if scale.isFinite && scale > 0 { self.mapView.mapScale = scale }
+            if self.mapView.mapZoomLevel < 17 { self.mapView.mapZoomLevel = 18 }
+            if fit.isFinite && fit > 0 { self.mapView.mapScale = min(self.mapView.mapScale, fit) }
         }
     }
 

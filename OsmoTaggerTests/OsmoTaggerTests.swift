@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import OsmoTagger
 
@@ -292,5 +293,361 @@ private final class TagReader: NSObject, XMLParserDelegate {
         if root == nil { root = name }
         if name == "node" { changeset = attributes["changeset"] }
         if name == "tag", let key = attributes["k"] { tags[key] = attributes["v"] }
+    }
+}
+
+extension OsmoTaggerTests {
+    func testPresetDefaultsPreserveExistingValuesAndFixedTagsAreExplicit() throws {
+        let catalog = try PresetCatalog.bundled()
+        let building = try XCTUnwrap(catalog.names["Building"].flatMap { catalog.items[$0] })
+        let preset = PresetTags(building.elements)
+        XCTAssertEqual(preset.applying(to: [:])["building"], "yes")
+        let current = ["building": "house", "name": "Home", "building:levels": "3"]
+        XCTAssertEqual(preset.applying(to: current), current)
+
+        let road = try XCTUnwrap(catalog.names["Bicycle Road"].flatMap { catalog.items[$0] })
+        let updated = PresetTags(road.elements).applying(to: ["highway": "service", "vehicle": "private"])
+        XCTAssertEqual(updated["highway"], "service")
+        XCTAssertEqual(updated["vehicle"], "private")
+        XCTAssertEqual(updated["bicycle_road"], "yes")
+    }
+
+    func testSearchAndTagCompletionsUseTheCatalog() throws {
+        let catalog = try PresetCatalog.bundled()
+        let index = catalog.index
+        for query in ["Café", "coffee shop", "amenity=cafe", "кавярня"] {
+            XCTAssertEqual(index.search(query, for: .node).first?.item, "Cafe", query)
+        }
+        XCTAssertFalse(index.search("amenity=cafe", for: .way).contains { $0.item == "Cafe" })
+        XCTAssertTrue(index.search("   ", for: .node).isEmpty)
+        XCTAssertTrue(index.suggestKeys("open", excluding: [:]).contains("opening_hours"))
+        XCTAssertFalse(index.suggestKeys("na", excluding: ["name": "Present"]).contains("name"))
+        XCTAssertTrue(index.suggestValues("caf", for: "amenity").contains("cafe"))
+        XCTAssertFalse(index.suggestValues("caf", for: "name").contains("cafe"))
+        XCTAssertNil(index.title(for: "amenity"))
+        XCTAssertEqual(index.title(for: "opening_hours"), "Opening hours")
+        let hours = index.suggestValues("08:30", for: "opening_hours")
+        XCTAssertTrue(hours.contains("08:30-12:30,15:30-20:00"))
+        XCTAssertFalse(hours.contains { $0.contains("|") })
+        let match = try XCTUnwrap(catalog.search("building = house", for: .closedway).first)
+        XCTAssertEqual(match.item.name, "Residential Building")
+        XCTAssertEqual(match.tags.applying(to: [:]), ["building": "house"])
+        XCTAssertTrue(catalog.search("building=house", for: .way).isEmpty)
+    }
+
+    func testRecentPresetsAreDistinctPersistentAndFilteredByGeometry() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let catalog = try PresetCatalog.bundled()
+        let cafe = try XCTUnwrap(catalog.names["Cafe"])
+        let road = try XCTUnwrap(catalog.names["Bicycle Road"])
+        let recent = RecentPresets(defaults: defaults)
+        recent.record(cafe)
+        recent.record(road)
+        recent.record(cafe)
+        let restored = RecentPresets(defaults: defaults)
+        XCTAssertEqual(restored.items(in: catalog, for: .closedway).compactMap(\.path), [cafe, road])
+        XCTAssertEqual(restored.items(in: catalog, for: .way).compactMap(\.path), [road])
+        XCTAssertEqual(restored.items(in: catalog, for: .node).compactMap(\.path), [cafe])
+    }
+
+    @MainActor
+    func testUndoAndRedoSaveWholeEditsAndResetAfterBranching() throws {
+        let dir = try directory()
+        let store = DraftStore(directory: dir)
+        let original = try object(32)
+        let session = TagEditSession(object: original, store: store)
+        let updated = ["name": "Museum", "tourism": "museum"]
+        try session.apply(updated)
+        try session.apply(updated)
+        XCTAssertEqual(session.draft?.tagChanges, [
+            TagChange(key: "name", before: "Original", after: "Museum"),
+            TagChange(key: "tourism", before: nil, after: "museum"),
+        ])
+        try session.undo()
+        XCTAssertTrue(DraftStore(directory: dir).changes.isEmpty)
+        XCTAssertFalse(session.canUndo)
+        XCTAssertTrue(session.canRedo)
+        try session.redo()
+        XCTAssertEqual(DraftStore(directory: dir).changes[original.objectID]?.object.properties, updated)
+        try session.set(original.oldTags["name"], for: "name")
+        XCTAssertEqual(session.draft?.tagChanges, [TagChange(key: "tourism", before: nil, after: "museum")])
+        try session.undo()
+        try session.set(nil, for: "name")
+        XCTAssertFalse(session.canRedo)
+        XCTAssertEqual(session.draft?.tagChanges.first, TagChange(key: "name", before: "Original", after: nil))
+        try session.discard()
+        XCTAssertFalse(session.canUndo)
+        XCTAssertEqual(session.tags, original.oldTags)
+    }
+
+    @MainActor
+    func testHistoryDoesNotAdvanceOnFailedWrite() throws {
+        let dir = try directory()
+        let session = TagEditSession(object: try object(2), store: DraftStore(directory: dir))
+        try session.set("Local", for: "name")
+        try FileManager.default.createDirectory(at: dir.appendingPathComponent("blocked"), withIntermediateDirectories: false)
+        let file = dir.appendingPathComponent("pendingChanges.json")
+        try FileManager.default.moveItem(at: file, to: dir.appendingPathComponent("blocked/old.json"))
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        XCTAssertThrowsError(try session.undo())
+        XCTAssertTrue(session.canUndo)
+        XCTAssertFalse(session.canRedo)
+        XCTAssertEqual(session.tags["name"], "Local")
+        XCTAssertEqual(session.draft?.object.properties, session.tags)
+    }
+
+    @MainActor
+    func testChangesUseOriginalTagsForDeletionAndNoBaseForCreation() throws {
+        let original = try object(18)
+        let deletion = Draft(object: original, isDeletion: true)
+        XCTAssertEqual(deletion.tagChanges, [TagChange(key: "name", before: "Original", after: nil)])
+        let creation = Draft(object: try object(-18), isDeletion: false)
+        XCTAssertEqual(creation.tagChanges, [TagChange(key: "name", before: nil, after: "Original")])
+    }
+
+    @MainActor
+    private func fields(in view: UIView) -> [UITextField] {
+        if let field = view as? UITextField { return [field] }
+        return view.subviews.flatMap { fields(in: $0) }
+    }
+
+    @MainActor
+    func testEmptyPresetNameEditsOnlyValueAndReopensPrefilled() throws {
+        let store = DraftStore(directory: try directory())
+        var cafe = try object(20)
+        cafe.tag = [Tag(k: "amenity", v: "cafe")]
+        cafe.oldTags = cafe.properties
+        let session = TagEditSession(object: cafe, store: store)
+        let item = Item(name: "Cafe", icon: nil, type: [.node], elements: [.text(text: "Name", key: "name")])
+        let controller = ItemTagsViewController(item: item, session: session)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UINavigationController(rootViewController: controller)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        window.layoutIfNeeded()
+        let row = IndexPath(row: 0, section: 0)
+        controller.tableView(controller.tableView, didSelectRowAt: row)
+        let input = try XCTUnwrap(controller.inputCell(at: row))
+        let controls = fields(in: input)
+        XCTAssertEqual(controls.count, 1)
+        XCTAssertEqual(input.key, "name")
+        XCTAssertFalse(input.canSave)
+        let value = try XCTUnwrap(controls.first)
+        value.text = "Кавярня"
+        value.sendActions(for: .editingChanged)
+        XCTAssertTrue(controller.finishInput())
+        XCTAssertEqual(store.changes[cafe.objectID]?.object.properties, ["amenity": "cafe", "name": "Кавярня"])
+        controller.tableView(controller.tableView, didSelectRowAt: row)
+        XCTAssertEqual(controller.inputCell(at: row)?.value, "Кавярня")
+        XCTAssertTrue(controller.finishInput(save: false))
+        try session.undo()
+        XCTAssertTrue(store.changes.isEmpty)
+    }
+
+    @MainActor
+    func testManualEntryRejectsDuplicateKeysAndChoosesKeyboard() throws {
+        let cell = TagInputCell(key: nil, title: nil, tags: ["name": "Home"], choices: [])
+        let inputs = fields(in: cell)
+        let key = try XCTUnwrap(inputs.first { $0.accessibilityIdentifier == "tag.key" })
+        let value = try XCTUnwrap(inputs.first { $0.accessibilityIdentifier == "tag.value" })
+        key.text = " name "
+        value.text = "Other"
+        key.sendActions(for: .editingChanged)
+        XCTAssertFalse(cell.canSave)
+        key.text = "contact:phone"
+        key.sendActions(for: .editingChanged)
+        XCTAssertTrue(cell.canSave)
+        XCTAssertEqual(value.keyboardType, .phonePad)
+        XCTAssertEqual(TagInputCell.keyboard(for: "website"), .URL)
+        XCTAssertEqual(TagInputCell.keyboard(for: "email"), .emailAddress)
+        value.text = "   "
+        value.sendActions(for: .editingChanged)
+        XCTAssertFalse(cell.canSave)
+    }
+
+    @MainActor
+    func testRevertOneTagAndSwitchToAnotherObject() throws {
+        let store = DraftStore(directory: try directory())
+        let source = try object(711)
+        try store.save(source, properties: ["name": "New", "tourism": "museum"])
+        let draft = try XCTUnwrap(store.changes[source.objectID])
+        let editor = EditObjectViewController(object: draft.object, store: store, review: true)
+        editor.loadViewIfNeeded()
+        let row = IndexPath(row: 0, section: 0)
+        let cell = try XCTUnwrap(editor.tableView(editor.tableView, cellForRowAt: row) as? TagChangeCell)
+        let button = try XCTUnwrap(cell.accessoryView as? UIButton)
+        button.sendActions(for: .touchUpInside)
+        XCTAssertEqual(store.changes[source.objectID]?.object.properties, ["name": "Original", "tourism": "museum"])
+        XCTAssertTrue(editor.session.canUndo)
+        XCTAssertEqual(editor.tableView(editor.tableView, numberOfRowsInSection: 0), 1)
+        editor.updateViewController(newObject: try object(712))
+        XCTAssertFalse(editor.session.canUndo)
+        XCTAssertEqual(editor.session.tags, ["name": "Original"])
+        XCTAssertEqual(store.changes[source.objectID]?.tagChanges.map(\.key), ["tourism"])
+    }
+
+    @MainActor
+    func testConflictingLinkedPresetDoesNotOverwriteWithoutConfirmation() throws {
+        let store = DraftStore(directory: try directory())
+        let session = TagEditSession(object: try object(25), store: store)
+        try session.set("cafe", for: "amenity")
+        let item = Item(name: "Restaurant", icon: nil, type: [.node], elements: [.key(key: "amenity", value: "restaurant")])
+        let controller = ItemTagsViewController(item: item, session: session)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = controller
+        window.isHidden = false
+        defer { window.isHidden = true }
+        window.layoutIfNeeded()
+        controller.tableView(controller.tableView, didSelectRowAt: IndexPath(row: 0, section: 0))
+        let alert = try XCTUnwrap(controller.presentedViewController as? UIAlertController)
+        XCTAssertTrue(alert.message?.contains("cafe → restaurant") == true)
+        XCTAssertEqual(alert.actions.map(\.style), [.cancel, .destructive])
+        XCTAssertEqual(session.tags["amenity"], "cafe")
+        XCTAssertEqual(session.draft?.object.properties["amenity"], "cafe")
+    }
+}
+
+extension OsmoTaggerTests {
+    func testWeeklyHoursBreakAndWeekend() throws {
+        var draft = OpeningHoursDraft("")
+        XCTAssertFalse(draft.canSave)
+        draft.week.groups.append(.init(days: WeeklyHours.weekdays))
+        draft.week.groups[0].addBreak()
+        draft.week.groups.append(.init(days: draft.week.unusedDays, periods: [.init(start: 600, end: 840)]))
+        draft.week.holidaysClosed = true
+        XCTAssertTrue(draft.canSave)
+        let text = "Mo-Fr 09:00-13:00,14:00-18:00; Sa-Su 10:00-14:00; PH off"
+        XCTAssertEqual(draft.value, text)
+        let week = try XCTUnwrap(WeeklyHours.parse(text))
+        XCTAssertEqual(week.text, text)
+        XCTAssertTrue(week.unusedDays.isEmpty)
+        XCTAssertEqual(week.groups[0].periods.count, 2)
+        XCTAssertEqual(week.groups[1].days, [5, 6])
+        XCTAssertTrue(week.holidaysClosed)
+    }
+
+    func testOpeningHoursRetainOriginalTextUntilEdited() throws {
+        XCTAssertTrue(OpeningHoursDraft("24/7", isNew: true).canSave)
+        XCTAssertFalse(OpeningHoursDraft("24/7").canSave)
+        let original = "  Fr-Mo 8:30-12:30, 15:30-20:00; Tu,We closed; PH off  "
+        var draft = OpeningHoursDraft(original)
+        XCTAssertFalse(draft.isText)
+        XCTAssertEqual(draft.week.groups.first?.days, [0, 4, 5, 6])
+        XCTAssertEqual(draft.week.unusedDays, [3])
+        draft.showText()
+        XCTAssertEqual(draft.raw, original)
+        XCTAssertTrue(draft.showSchedule())
+        XCTAssertEqual(draft.value, original)
+        XCTAssertFalse(draft.canSave)
+        draft.week.groups[0].periods[0].start = 540
+        XCTAssertEqual(draft.value, "Mo,Fr-Su 09:00-12:30,15:30-20:00; Tu-We off; PH off")
+        draft.week.groups[0].periods[0].start = 510
+        XCTAssertEqual(draft.value, original)
+        draft.showText()
+        draft.raw = "08:30-12:30,15:30-20:00"
+        XCTAssertTrue(draft.showSchedule())
+        XCTAssertEqual(draft.week.groups.first?.days, WeeklyHours.allDays)
+        XCTAssertEqual(draft.value, draft.raw)
+    }
+
+    func testMidnightAndAlwaysOpen() throws {
+        for input in ["24/7", "Mo-Su 00:00-24:00", "00:00-00:00"] {
+            let week = try XCTUnwrap(WeeklyHours.parse(input))
+            XCTAssertEqual(week.groups.first?.kind, .allDay)
+            XCTAssertEqual(week.text, "24/7")
+        }
+        let midnight = try XCTUnwrap(WeeklyHours.parse("Su 18:45-00:00"))
+        XCTAssertEqual(midnight.text, "Su 18:45-24:00")
+        XCTAssertTrue(midnight.groups[0].spillDays.isEmpty)
+        var week = try XCTUnwrap(WeeklyHours.parse("24/7; PH off"))
+        week.groups[0].days.remove(6)
+        XCTAssertEqual(week.text, "Mo-Sa 00:00-24:00; PH off")
+    }
+
+    func testOvernightHoursAvoidOverwritingThePreviousNight() throws {
+        var week = try XCTUnwrap(WeeklyHours.parse("Mo-Fr 22:00-02:00"))
+        week.groups.append(.init(days: [5], periods: [.init(start: 1200, end: 60)]))
+        XCTAssertEqual(week.text, "Mo-Fr 22:00-02:00, Sa 20:00-01:00")
+        XCTAssertEqual(WeeklyHours.parse(week.text)?.text, week.text)
+        XCTAssertNil(WeeklyHours.parse("Mo-Fr 22:00-02:00; Sa 20:00-01:00"))
+        week.groups[1].periods[0].start = 60
+        week.groups[1].periods[0].end = 360
+        XCTAssertNotNil(week.issue)
+        XCTAssertNil(WeeklyHours.parse("Su 20:00-03:00, Mo 02:00-07:00"))
+        XCTAssertNil(WeeklyHours.parse("Mo-Fr 22:00-02:00; Sa off"))
+        XCTAssertNotNil(WeeklyHours.parse("Su 20:00-03:00, Mo 03:00-07:00"))
+    }
+
+    func testComplexOpeningHoursRequireExplicitReplacement() {
+        for source in ["sunrise-sunset", "Apr-Oct 10:00-12:00", "Mo 12:00+", "24/7; We 12:00-13:00 off",
+                       "Sa 10:00-11:00 \"by appointment\"", "Mo-Fr 09:00-17:00; Fr 08:00-15:00",
+                       "Mo 12:00-12:00", "PH off", "Mo 09:00-17:00 || unknown"] {
+            var draft = OpeningHoursDraft(source)
+            XCTAssertTrue(draft.isText, source)
+            XCTAssertFalse(draft.showSchedule(), source)
+            XCTAssertEqual(draft.value, source)
+            XCTAssertFalse(draft.canSave)
+            XCTAssertTrue(draft.showSchedule(replacing: true))
+            XCTAssertFalse(draft.canSave)
+            XCTAssertEqual(draft.original, source)
+        }
+    }
+
+    func testInvalidScheduleCannotBeSavedFromTheForm() {
+        for source in ["Mo 25:00-18:00", "Mo 23:00-24:01", "Mo 12:60-13:00", "Mo 09:00-17:00,12:00-18:00",
+                       "Mo 09:00-18:00;", "Mo 00:00-24:00,", "Mo 08:00-18:00; SH off"] {
+            XCTAssertNil(WeeklyHours.parse(source), source)
+        }
+        var draft = OpeningHoursDraft("")
+        draft.week.groups.append(.init(days: []))
+        XCTAssertFalse(draft.canSave)
+        draft.week.groups[0].days = [0]
+        draft.week.groups[0].periods[0].end = 540
+        XCTAssertFalse(draft.canSave)
+        draft.week.groups[0].periods[0].end = 1080
+        draft.week.groups.append(.init(days: [0]))
+        XCTAssertFalse(draft.canSave)
+        draft.week.groups.removeLast()
+        XCTAssertTrue(draft.canSave)
+        draft.showText()
+        draft.raw = String(repeating: "a", count: 256)
+        XCTAssertFalse(draft.canSave)
+    }
+
+    @MainActor
+    func testOpeningHoursOnNewTagUsesOneUndoStepAndProtectsExistingValue() throws {
+        let store = DraftStore(directory: try directory())
+        let source = try object(27)
+        let editor = EditObjectViewController(object: source, store: store)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let nav = UINavigationController(rootViewController: editor)
+        window.rootViewController = nav
+        window.isHidden = false
+        defer { window.isHidden = true }
+        window.layoutIfNeeded()
+        let row = IndexPath(row: 1, section: 0)
+        editor.beginInput(at: row, key: nil)
+        let input = try XCTUnwrap(editor.inputCell(at: row))
+        let key = try XCTUnwrap(fields(in: input).first { $0.accessibilityIdentifier == "tag.key" })
+        key.text = WeeklyHours.key
+        key.sendActions(for: .editingChanged)
+        UIView.performWithoutAnimation { input.focus() }
+        let host = try XCTUnwrap(nav.presentedViewController as? UIHostingController<OpeningHoursEditor>)
+        XCTAssertTrue(store.changes.isEmpty)
+        let hours = "Mo-Fr 09:00-12:00,13:00-17:00; PH off"
+        try host.rootView.save(hours)
+        XCTAssertFalse(editor.isAdding)
+        XCTAssertEqual(store.changes[source.objectID]?.object.properties, ["name": "Original", WeeklyHours.key: hours])
+        XCTAssertThrowsError(try host.rootView.save("24/7"))
+        try editor.session.undo()
+        XCTAssertTrue(store.changes.isEmpty)
+        XCTAssertFalse(editor.session.canUndo)
+        try editor.session.redo()
+        XCTAssertEqual(editor.session.tags[WeeklyHours.key], hours)
     }
 }

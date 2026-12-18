@@ -7,12 +7,6 @@
 
 import Foundation
 
-//  Structures for EditObjectVC
-struct EditSectionData {
-    let name: String
-    var items: [ItemElements]
-}
-
 //  Structures for Settings controllers
 struct SettingsTableData {
     let name: String?

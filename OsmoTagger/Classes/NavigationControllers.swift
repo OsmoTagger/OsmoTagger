@@ -35,15 +35,3 @@ final class SheetNavigationController: UINavigationController {
         fatalError("init(coder:) has not been implemented")
     }
 }
-
-//  UINavigationController for navigating presets
-final class CategoryNavigationController: UINavigationController {
-    var callbackClosure: (([String: String]) -> Void)?
-    var objectProperties: [String: String] = [:]
-    
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        guard isBeingDismissed || presentingViewController == nil else { return }
-        callbackClosure?(objectProperties)
-    }
-}

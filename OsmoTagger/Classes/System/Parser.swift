@@ -11,6 +11,7 @@ import XMLCoder
 // The app and the macOS checker use the same catalog and lookup indexes.
 struct PresetCatalog {
     let categories: [Category]
+    let index: PresetIndex
     let chunks: [String: [ItemElements]]
     private(set) var itemPaths: [[String: String]: ItemPath] = [:]
     private(set) var items: [ItemPath: Item] = [:]
@@ -38,6 +39,7 @@ struct PresetCatalog {
         chunks = references.chunks
         guard !categories.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
 
+        index = PresetIndex(categories: categories, chunks: chunks)
         for category in categories {
             for item in category.item + category.group.flatMap(\.item) {
                 guard let path = item.path else { throw CocoaError(.fileReadCorruptFile) }
@@ -235,14 +237,14 @@ extension PresetElementsParser: XMLParserDelegate {
                 result.append(elem)
             case "combo":
                 if let string = attributeDict["values"] {
-                    let values = string.components(separatedBy: ",")
+                    let values = string.components(separatedBy: attributeDict["delimiter"] ?? ",")
                     guard let key = attributeDict["key"] else { return }
-                    let elem = ItemElements.combo(key: key, values: values, defaultValue: attributeDict["default"])
+                    let elem = ItemElements.combo(key: key, text: attributeDict["text"] ?? key, values: values, defaultValue: attributeDict["default"])
                     result.append(elem)
                 } else {
                     comboOpen = true
                     guard let key = attributeDict["key"] else { return }
-                    tmpCombo = Combo(key: key, defaultValue: attributeDict["default"], values: [], list_entry: [])
+                    tmpCombo = Combo(key: key, text: attributeDict["text"] ?? key, defaultValue: attributeDict["default"], values: [], list_entry: [])
                 }
             case "multiselect":
                 guard let key = attributeDict["key"],
@@ -294,7 +296,7 @@ extension PresetElementsParser: XMLParserDelegate {
         if didEndElement == "combo" && comboOpen == true {
             comboOpen = false
             if let combo = tmpCombo {
-                result.append(.combo(key: combo.key, values: combo.values, defaultValue: combo.defaultValue))
+                result.append(.combo(key: combo.key, text: combo.text, values: combo.values, defaultValue: combo.defaultValue))
                 tmpCombo = nil
             }
         }
@@ -328,14 +330,14 @@ extension ChunkElementsParser: XMLParserDelegate {
                 result.append(elem)
             case "combo":
                 if let string = attributeDict["values"] {
-                    let values = string.components(separatedBy: ",")
+                    let values = string.components(separatedBy: attributeDict["delimiter"] ?? ",")
                     guard let key = attributeDict["key"] else { return }
-                    let elem = ItemElements.combo(key: key, values: values, defaultValue: attributeDict["default"])
+                    let elem = ItemElements.combo(key: key, text: attributeDict["text"] ?? key, values: values, defaultValue: attributeDict["default"])
                     result.append(elem)
                 } else {
                     comboOpen = true
                     guard let key = attributeDict["key"] else { return }
-                    tmpCombo = Combo(key: key, defaultValue: attributeDict["default"], values: [], list_entry: [])
+                    tmpCombo = Combo(key: key, text: attributeDict["text"] ?? key, defaultValue: attributeDict["default"], values: [], list_entry: [])
                 }
             case "multiselect":
                 guard let key = attributeDict["key"],
@@ -386,7 +388,7 @@ extension ChunkElementsParser: XMLParserDelegate {
         if didEndElement == "combo" && comboOpen == true {
             comboOpen = false
             if let combo = tmpCombo {
-                result.append(.combo(key: combo.key, values: combo.values, defaultValue: combo.defaultValue))
+                result.append(.combo(key: combo.key, text: combo.text, values: combo.values, defaultValue: combo.defaultValue))
                 tmpCombo = nil
             }
         }

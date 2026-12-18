@@ -16,7 +16,12 @@ final class SavedNodeCell: UITableViewCell {
     required init?(coder: NSCoder) { fatalError() }
 
     func configure(_ draft: Draft, selected: Bool) {
-        let content = draft.object.listContent()
+        var content = draft.object.listContent()
+        if !draft.isDeletion {
+            let count = draft.tagChanges.count
+            let detail = "\(count) tag\(count == 1 ? "" : "s")" + (draft.action == .edit ? " changed" : "")
+            content.secondaryText = [content.secondaryText, detail].compactMap { $0 }.joined(separator: "\n")
+        }
         contentConfiguration = content
         let action = selected ? "Exclude from publication" : "Include in publication"
         toggle.setImage(UIImage(systemName: selected ? "checkmark.circle.fill" : "circle"), for: .normal)
@@ -24,7 +29,7 @@ final class SavedNodeCell: UITableViewCell {
         toggle.accessibilityLabel = action
         accessibilityLabel = [content.text, content.secondaryText].compactMap { $0 }.joined(separator: ", ")
         accessibilityValue = selected ? "Selected" : "Not selected"
-        accessibilityHint = "Opens the object editor."
+        accessibilityHint = "Shows tag changes before publication."
         accessibilityCustomActions = [UIAccessibilityCustomAction(name: action, target: self, selector: #selector(toggleSelection))]
     }
 

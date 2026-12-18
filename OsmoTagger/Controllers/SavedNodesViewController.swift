@@ -127,7 +127,8 @@ final class SavedNodesViewController: SheetViewController, UITableViewDelegate, 
 
     func tableView(_: UITableView, titleForFooterInSection section: Int) -> String? {
         guard section == 0 else { return nil }
-        return AppSettings.settings.isDevServer ? "Publishing to the OpenStreetMap test server." : "Selected changes will be public on OpenStreetMap."
+        let destination = AppSettings.settings.isDevServer ? "Publishing to the OpenStreetMap test server." : "Selected changes will be public on OpenStreetMap."
+        return "Tap a row to compare tags. \(destination)"
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -148,7 +149,7 @@ final class SavedNodesViewController: SheetViewController, UITableViewDelegate, 
     func tableView(_: UITableView, didSelectRowAt indexPath: IndexPath) {
         guard indexPath.section > 0 else { comment.becomeFirstResponder(); return }
         let draft = groups[indexPath.section - 1].items[indexPath.row]
-        navigationController?.pushViewController(EditObjectViewController(object: draft.object), animated: true)
+        navigationController?.pushViewController(EditObjectViewController(object: draft.object, store: store, review: true), animated: true)
     }
 
     func tableView(_: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {

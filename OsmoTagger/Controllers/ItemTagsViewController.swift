@@ -1,22 +1,18 @@
 import SafariServices
 import UIKit
 
-final class ItemTagsViewController: SheetViewController, UITableViewDataSource, UITableViewDelegate {
+final class ItemTagsViewController: TagEditingViewController, UITableViewDataSource, UITableViewDelegate {
     private let item: Item
     private var elements: [ItemElements] = []
-    private let tableView = UITableView(frame: .zero, style: .insetGrouped)
-    private var catalog: CategoryNavigationController? { navigationController as? CategoryNavigationController }
-
-    init(item: Item) {
+    init(item: Item, session: TagEditSession) {
         self.item = item
-        super.init()
+        super.init(session: session)
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         title = item.name
         navigationItem.backButtonDisplayMode = .minimal
-        setupList(tableView)
         tableView.delegate = self
         tableView.dataSource = self
         tableView.register(ItemCell.self, forCellReuseIdentifier: "field")
@@ -40,25 +36,36 @@ final class ItemTagsViewController: SheetViewController, UITableViewDataSource, 
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        tableView.reloadData()
+        navigationController?.setToolbarHidden(false, animated: animated)
+        refreshTags()
     }
 
-    private func set(_ value: String?, for key: String) {
-        catalog?.objectProperties[key] = value
-        tableView.reloadData()
+    override func refreshTags() {
+        let done = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(closeSheet))
+        toolbarItems = historyButtons + [UIBarButtonItem(systemItem: .flexibleSpace), done]
+        super.refreshTags()
     }
 
-    private func edit(_ key: String) {
-        presentTagEditor(key: key, value: catalog?.objectProperties[key]) { [weak self] key, value in
-            self?.set(value, for: key)
+    @discardableResult
+    private func set(_ value: String?, for key: String) -> Bool {
+        performEdit { try session.set(value, for: key) }
+    }
+
+    private func toggle(_ value: String, for key: String) {
+        let current = session.tags[key]
+        let next = current == value ? nil : value
+        let change = TagChange(key: key, before: current, after: next)
+        confirmReplacements([change], title: "Replace \(key)?") { [weak self] in
+            self?.set(next, for: key)
         }
     }
 
     func tableView(_: UITableView, numberOfRowsInSection _: Int) -> Int { elements.count }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        if let cell = inputCell(at: indexPath) { return cell }
         let cell = tableView.dequeueReusableCell(withIdentifier: "field", for: indexPath) as! ItemCell
-        let tags = catalog?.objectProperties ?? [:]
+        let tags = session.tags
         switch elements[indexPath.row] {
         case let .key(key, value):
             cell.configure(title: key, value: value, checked: tags[key] == value)
@@ -66,16 +73,20 @@ final class ItemTagsViewController: SheetViewController, UITableViewDataSource, 
             cell.configure(title: "Open wiki", symbol: "book", link: true)
         case let .text(text, key):
             cell.configure(title: text, value: tags[key] ?? key, symbol: "pencil")
-        case let .combo(key, values, _):
+        case let .combo(key, text, values, _):
+            if key == WeeklyHours.key {
+                cell.configure(title: text, value: tags[key] ?? "Set opening hours", symbol: "clock", link: true)
+                break
+            }
             var options = values.map { value in
                 UIAction(title: value, state: tags[key] == value ? .on : .off) { [weak self] _ in
                     self?.set(value, for: key)
                 }
             }
             options.append(UIAction(title: "Custom value", image: UIImage(systemName: "pencil")) { [weak self] _ in
-                self?.edit(key)
+                self?.beginInput(at: indexPath, key: key, title: text, choices: values)
             })
-            cell.configure(title: key, value: tags[key] ?? "Choose a value", menu: UIMenu(children: options))
+            cell.configure(title: text, value: tags[key] ?? key, menu: UIMenu(children: options))
         case let .multiselect(key, _, text):
             cell.configure(title: text, value: tags[key]?.replacingOccurrences(of: ";", with: ", ") ?? key, link: true)
         case let .check(key, text, value):
@@ -92,25 +103,28 @@ final class ItemTagsViewController: SheetViewController, UITableViewDataSource, 
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        guard let catalog else { return }
+        if let cell = inputCell(at: indexPath) { cell.focus(); return }
+        guard finishInput() else { return }
         switch elements[indexPath.row] {
         case let .link(wiki):
             guard let url = URL(string: "https://wiki.openstreetmap.org/wiki/" + wiki) else { return }
             present(SFSafariViewController(url: url), animated: true)
         case let .presetLink(name):
             guard let related = PresetClient().getItemFromName(name: name) else { return }
-            catalog.pushViewController(ItemTagsViewController(item: related), animated: true)
+            if let path = related.path { RecentPresets().record(path) }
+            navigationController?.pushViewController(ItemTagsViewController(item: related, session: session), animated: true)
         case let .multiselect(key, values, _):
-            let controller = MultiSelectViewController(values: values, key: key, inputValue: catalog.objectProperties[key])
+            let controller = MultiSelectViewController(values: values, key: key, inputValue: session.tags[key])
             controller.callbackClosure = { [weak self] in self?.set($0, for: key) }
-            catalog.pushViewController(controller, animated: true)
-        case let .text(_, key), let .combo(key, _, _):
-            edit(key)
+            navigationController?.pushViewController(controller, animated: true)
+        case let .text(text, key):
+            beginInput(at: indexPath, key: key, title: text)
+        case let .combo(key, text, values, _):
+            beginInput(at: indexPath, key: key, title: text, choices: values)
         case let .key(key, value):
-            set(catalog.objectProperties[key] == value ? nil : value, for: key)
+            toggle(value, for: key)
         case let .check(key, _, value):
-            let yes = value ?? "yes"
-            set(catalog.objectProperties[key] == yes ? nil : yes, for: key)
+            toggle(value ?? "yes", for: key)
         default:
             break
         }
@@ -119,15 +133,14 @@ final class ItemTagsViewController: SheetViewController, UITableViewDataSource, 
     func tableView(_: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
         let key: String
         switch elements[indexPath.row] {
-        case let .key(k, _), let .check(k, _, _), let .combo(k, _, _), let .multiselect(k, _, _), let .text(_, k):
+        case let .key(k, _), let .check(k, _, _), let .combo(k, _, _, _), let .multiselect(k, _, _), let .text(_, k):
             key = k
         default:
             return nil
         }
-        guard catalog?.objectProperties[key] != nil else { return nil }
+        guard !isEditingTag, session.tags[key] != nil else { return nil }
         let remove = UIContextualAction(style: .destructive, title: "Remove") { [weak self] _, _, done in
-            self?.set(nil, for: key)
-            done(true)
+            done(self?.set(nil, for: key) ?? false)
         }
         return UISwipeActionsConfiguration(actions: [remove])
     }

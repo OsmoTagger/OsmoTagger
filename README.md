@@ -38,9 +38,27 @@ If upgrading from `ApiKeys.swift`, the corresponding fields in order are `glAPIK
 
 The app moves each server’s existing OAuth token from UserDefaults to the iOS Keychain when that account is first accessed. Signing out removes the token for that server.
 
+### Editing tags
+
+Tap a tag to edit its value in place. Preset fields keep their keys even when the value is empty. Use **Add tag** for a new key and value. Tap a suggestion to fill a field, the checkmark to save or the cross to cancel. Swipe a tag to remove it.
+
+**Presets** shows recent choices for the selected object type. Search by name, a synonym such as `coffee shop` or a tag such as `amenity=cafe`. Defaults fill missing tags. The editor asks before replacing an existing value with a fixed preset tag.
+
+Undo and redo work across the editor and preset screens while the same object stays open. Applying a preset counts as one step. The app keeps up to 50 steps in memory and saves the resulting edits on the device.
+
+### Opening hours
+
+Tap **Opening hours** in a preset or the tag list, or choose `opening_hours` when adding a tag. Start with a template and tap the days that share the same hours. To give Saturday different hours, deselect it from its current group and add a schedule for the remaining days. Use local clock times at the place. An end time earlier than the start continues into the next day. **Add a break** splits a daytime period into two editable periods.
+
+The editor previews the resulting tag and supports **24/7**, closed days and **Closed on public holidays** (`PH off`). **Save** records the entire edit as one undo step. **Cancel** leaves the tag untouched.
+
+Seasonal rules, solar times, comments and other expressions that cannot be represented safely open in **OSM text**. The editor preserves the original text until you make an edit. Review manual syntax before saving. The app does not validate the full OSM grammar.
+
 ### Local changes
 
-The Changes tray lists edits stored on this device. Tap the circle beside each row to include or exclude it from publication. To discard an edit or restore an object marked for deletion, swipe its row. Resolve pending changes before switching between the production and test servers.
+The **Changes** tray lists edits stored on this device. Tap a row to compare the original and new tags. Use the arrow beside a tag to revert that change, the map button to locate the object or **Edit tags** to continue editing. For an object marked for deletion, use **Undo deletion** to restore it.
+
+Tap the circle beside each row to include or exclude it from publication. Swipe its row to discard the entire edit. Resolve pending changes before switching between the production and test servers.
 
 The first successful write migrates `savedNodes.data` and `deletedNodes.data` to `pendingChanges.json` in Documents. Legacy files are preserved. Older builds will see the old state if you downgrade. Back up the app’s Documents directory before switching builds.
 

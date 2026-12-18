@@ -28,12 +28,16 @@
 		2CA6A3FF29CAB965004233E2 /* Parser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CA6A3F829CAB964004233E2 /* Parser.swift */; };
 		2CA74E96291EE1BD00413930 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CA74E95291EE1BD00413930 /* AppSettings.swift */; };
 		852D7766A456BCD000000002 /* DraftStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 852D7766A456BCD000000001 /* DraftStore.swift */; };
+		D70225AC00ABA0B770000002 /* TagEditSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70225AC00ABA0B770000001 /* TagEditSession.swift */; };
+		D70225AC00ABA0B770000042 /* WeeklyHours.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70225AC00ABA0B770000041 /* WeeklyHours.swift */; };
 		852D7766A456BCD000000012 /* TokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 852D7766A456BCD000000011 /* TokenStore.swift */; };
 		2CB58A6329ECF01800FD0E59 /* QuickGuideViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CB58A6229ECF01800FD0E59 /* QuickGuideViewController.swift */; };
 		2CCB304229D4553100C8E5E7 /* SelectObjectViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CCB304129D4553100C8E5E7 /* SelectObjectViewController.swift */; };
 		2CD2E7AC29D30D150042D36E /* MultiSelectViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CD2E7AB29D30D150042D36E /* MultiSelectViewController.swift */; };
 		2CD4B48429C6DC2B00040018 /* CategoryViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CD4B48329C6DC2B00040018 /* CategoryViewController.swift */; };
 		2CD4B48629C7475100040018 /* ItemTagsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CD4B48529C7475100040018 /* ItemTagsViewController.swift */; };
+		D70225AC00ABA0B770000022 /* TagEditingViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70225AC00ABA0B770000021 /* TagEditingViewController.swift */; };
+		D70225AC00ABA0B770000052 /* OpeningHoursEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70225AC00ABA0B770000051 /* OpeningHoursEditor.swift */; };
 		2CD9133A29AB94F500A4A853 /* EditObjectViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CD9133929AB94F500A4A853 /* EditObjectViewController.swift */; };
 		2CDEA6D729862C2B00E5219D /* GLMapVectorObject.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CDEA6D629862C2B00E5219D /* GLMapVectorObject.swift */; };
 		2CE00A812A253DA5008A6119 /* MapClientProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CE00A802A253DA5008A6119 /* MapClientProtocol.swift */; };
@@ -51,6 +55,8 @@
 		E3021DAC2A8FFF86000E789A /* MapStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3021DAB2A8FFF86000E789A /* MapStyles.swift */; };
 		E3021DB82A909249000E789A /* SheetViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3021DB72A909249000E789A /* SheetViewController.swift */; };
 		E336A0C82ABFCD93003E8890 /* KeyValueEditCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = E336A0C72ABFCD93003E8890 /* KeyValueEditCell.swift */; };
+		D70225AC00ABA0B770000032 /* TagChangeCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70225AC00ABA0B770000031 /* TagChangeCell.swift */; };
+		D70225AC00ABA0B770000012 /* TagInputCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70225AC00ABA0B770000011 /* TagInputCell.swift */; };
 		E3373F4B2ABBA5110055B329 /* defaultPresets.xml in CopyFiles */ = {isa = PBXBuildFile; fileRef = E36A67DA2ABB8B3900824794 /* defaultPresets.xml */; };
 		E33A71AA2AB9E75D009D9508 /* Alert.swift in Sources */ = {isa = PBXBuildFile; fileRef = E33A71A92AB9E75D009D9508 /* Alert.swift */; };
 		E33A71CC2ABA3580009D9508 /* Common.swift in Sources */ = {isa = PBXBuildFile; fileRef = E33A71CB2ABA3580009D9508 /* Common.swift */; };
@@ -124,6 +130,8 @@
 		2CA6A3F829CAB964004233E2 /* Parser.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Parser.swift; sourceTree = "<group>"; };
 		2CA74E95291EE1BD00413930 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		852D7766A456BCD000000001 /* DraftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DraftStore.swift; sourceTree = "<group>"; };
+		D70225AC00ABA0B770000001 /* TagEditSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagEditSession.swift; sourceTree = "<group>"; };
+		D70225AC00ABA0B770000041 /* WeeklyHours.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyHours.swift; sourceTree = "<group>"; };
 		852D7766A456BCD000000011 /* TokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenStore.swift; sourceTree = "<group>"; };
 		2CAEF13D29FAD50B00894DED /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		2CB58A6229ECF01800FD0E59 /* QuickGuideViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickGuideViewController.swift; sourceTree = "<group>"; };
@@ -131,6 +139,8 @@
 		2CD2E7AB29D30D150042D36E /* MultiSelectViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSelectViewController.swift; sourceTree = "<group>"; };
 		2CD4B48329C6DC2B00040018 /* CategoryViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryViewController.swift; sourceTree = "<group>"; };
 		2CD4B48529C7475100040018 /* ItemTagsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemTagsViewController.swift; sourceTree = "<group>"; };
+		D70225AC00ABA0B770000021 /* TagEditingViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagEditingViewController.swift; sourceTree = "<group>"; };
+		D70225AC00ABA0B770000051 /* OpeningHoursEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningHoursEditor.swift; sourceTree = "<group>"; };
 		2CD9133929AB94F500A4A853 /* EditObjectViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditObjectViewController.swift; sourceTree = "<group>"; };
 		2CDEA6D629862C2B00E5219D /* GLMapVectorObject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GLMapVectorObject.swift; sourceTree = "<group>"; };
 		2CE00A802A253DA5008A6119 /* MapClientProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapClientProtocol.swift; sourceTree = "<group>"; };
@@ -165,6 +175,8 @@
 		E3021DAB2A8FFF86000E789A /* MapStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapStyles.swift; sourceTree = "<group>"; };
 		E3021DB72A909249000E789A /* SheetViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SheetViewController.swift; sourceTree = "<group>"; };
 		E336A0C72ABFCD93003E8890 /* KeyValueEditCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyValueEditCell.swift; sourceTree = "<group>"; };
+		D70225AC00ABA0B770000031 /* TagChangeCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagChangeCell.swift; sourceTree = "<group>"; };
+		D70225AC00ABA0B770000011 /* TagInputCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagInputCell.swift; sourceTree = "<group>"; };
 		E33A71A92AB9E75D009D9508 /* Alert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Alert.swift; sourceTree = "<group>"; };
 		E33A71CB2ABA3580009D9508 /* Common.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Common.swift; sourceTree = "<group>"; };
 		E34E4AE02A981ECD00D65A92 /* Presets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Presets.swift; sourceTree = "<group>"; };
@@ -277,6 +289,8 @@
 				2CCB304129D4553100C8E5E7 /* SelectObjectViewController.swift */,
 				2CD4B48329C6DC2B00040018 /* CategoryViewController.swift */,
 				2CD4B48529C7475100040018 /* ItemTagsViewController.swift */,
+				D70225AC00ABA0B770000021 /* TagEditingViewController.swift */,
+				D70225AC00ABA0B770000051 /* OpeningHoursEditor.swift */,
 				2C58545829DBFC3200401786 /* Settings VC */,
 			);
 			path = Controllers;
@@ -412,6 +426,8 @@
 				E3540AF72A71AF2000649564 /* SimpleCell.swift */,
 				E3540AFB2A71AF7D00649564 /* ItemCell.swift */,
 				E336A0C72ABFCD93003E8890 /* KeyValueEditCell.swift */,
+				D70225AC00ABA0B770000031 /* TagChangeCell.swift */,
+				D70225AC00ABA0B770000011 /* TagInputCell.swift */,
 				E3C1BB222ABAF61B00B4BFD6 /* StretchableCell.swift */,
 				E3540AF92A71AF5A00649564 /* CategoryCell.swift */,
 			);
@@ -430,6 +446,8 @@
 				E3021DAB2A8FFF86000E789A /* MapStyles.swift */,
 				2CA74E95291EE1BD00413930 /* AppSettings.swift */,
 				852D7766A456BCD000000001 /* DraftStore.swift */,
+				D70225AC00ABA0B770000001 /* TagEditSession.swift */,
+				D70225AC00ABA0B770000041 /* WeeklyHours.swift */,
 				852D7766A456BCD000000011 /* TokenStore.swift */,
 			);
 			path = System;
@@ -574,6 +592,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				2CD4B48629C7475100040018 /* ItemTagsViewController.swift in Sources */,
+				D70225AC00ABA0B770000022 /* TagEditingViewController.swift in Sources */,
+				D70225AC00ABA0B770000052 /* OpeningHoursEditor.swift in Sources */,
 				2CE00A812A253DA5008A6119 /* MapClientProtocol.swift in Sources */,
 				2CD9133A29AB94F500A4A853 /* EditObjectViewController.swift in Sources */,
 				2CCB304229D4553100C8E5E7 /* SelectObjectViewController.swift in Sources */,
@@ -584,6 +604,8 @@
 				2C9DEBD429B526980058CCC2 /* JSOM presets.swift in Sources */,
 				2CB58A6329ECF01800FD0E59 /* QuickGuideViewController.swift in Sources */,
 				E336A0C82ABFCD93003E8890 /* KeyValueEditCell.swift in Sources */,
+				D70225AC00ABA0B770000032 /* TagChangeCell.swift in Sources */,
+				D70225AC00ABA0B770000012 /* TagInputCell.swift in Sources */,
 				E3540AFE2A71AFB400649564 /* CustomViews.swift in Sources */,
 				E3540B0B2A71B2D600649564 /* AnyStructs.swift in Sources */,
 				E3540AFC2A71AF7D00649564 /* ItemCell.swift in Sources */,
@@ -615,6 +637,8 @@
 				E3021DAC2A8FFF86000E789A /* MapStyles.swift in Sources */,
 				2CA74E96291EE1BD00413930 /* AppSettings.swift in Sources */,
 				852D7766A456BCD000000002 /* DraftStore.swift in Sources */,
+				D70225AC00ABA0B770000002 /* TagEditSession.swift in Sources */,
+				D70225AC00ABA0B770000042 /* WeeklyHours.swift in Sources */,
 				852D7766A456BCD000000012 /* TokenStore.swift in Sources */,
 				E33A71CC2ABA3580009D9508 /* Common.swift in Sources */,
 				2C4EEE822986154300F9AAF9 /* UIViewController.swift in Sources */,

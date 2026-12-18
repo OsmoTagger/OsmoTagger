@@ -11,7 +11,7 @@ import Foundation
 enum CategoryCellType {
     case category
     case group
-    case item(tags: [String: String])
+    case item(PresetTags)
 }
 
 //  Structures for ItemVC

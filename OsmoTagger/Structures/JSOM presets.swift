@@ -122,7 +122,7 @@ enum ItemElements: Codable, Hashable {
     case key(key: String, value: String)
     case link(wiki: String)
     case text(text: String, key: String)
-    case combo(key: String, values: [String], defaultValue: String?)
+    case combo(key: String, text: String, values: [String], defaultValue: String?)
     case reference(ref: String)
     case check(key: String, text: String?, valueOn: String?)
     case presetLink(presetName: String)
@@ -194,11 +194,13 @@ struct Combo: Codable, DynamicNodeEncoding {
     }
 
     let key: String
+    let text: String
     let defaultValue: String?
     var values: [String]
     let list_entry: [ListEntry]
     enum CodingKeys: String, CodingKey {
         case key
+        case text
         case defaultValue
         case values
         case list_entry
