@@ -8,136 +8,86 @@
 import Foundation
 import XMLCoder
 
-//  A class for parsing a preset file.
-class Parser {
-    //  The method parses the "skeleton" of presets to compose the structure.
-    func getSourceJosmPresets() -> Presets? {
-        guard let path = Bundle.main.url(forResource: "defaultPresets", withExtension: "xml") else { return nil }
+// The app and the macOS checker use the same catalog and lookup indexes.
+struct PresetCatalog {
+    let categories: [Category]
+    let chunks: [String: [ItemElements]]
+    private(set) var itemPaths: [[String: String]: ItemPath] = [:]
+    private(set) var items: [ItemPath: Item] = [:]
+    private(set) var names: [String: ItemPath] = [:]
 
-        do {
-            let data = try Data(contentsOf: path)
-            let preset = try XMLDecoder().decode(Presets.self, from: data)
-            return preset
-        } catch {
-            print(error)
-            return nil
+    static func bundled() throws -> PresetCatalog {
+        guard let url = Bundle.main.url(forResource: "defaultPresets", withExtension: "xml") else {
+            throw CocoaError(.fileNoSuchFile)
         }
+        return try PresetCatalog(data: Data(contentsOf: url))
     }
-    
-    //  The method parses the "chunks" of presets (a set of tags that are repeated in the file).
-    func fillChunks() {
-        guard let path = Bundle.main.url(forResource: "defaultPresets", withExtension: "xml") else { return }
-        do {
-            let data = try Data(contentsOf: path)
+
+    init(data: Data) throws {
+        func parse(_ delegate: XMLParserDelegate) throws {
             let parser = XMLParser(data: data)
-            let delegate = ChunkElementsParser()
             parser.delegate = delegate
-            parser.parse()
-        } catch {
-            print(error)
+            guard parser.parse() else { throw parser.parserError ?? CocoaError(.fileReadCorruptFile) }
         }
-    }
-    
-    //  the method fills the preset with tags (elements).
-    func fillPresetForLine(preset: Presets) throws -> Presets {
-        var newPreset = preset
-        guard let path = Bundle.main.url(forResource: "defaultPresets", withExtension: "xml") else { fatalError() }
-        do {
-            let data = try Data(contentsOf: path)
-            let parser = XMLParser(data: data)
-            let delegate = PresetElementsParser(emptyPreset: preset)
-            parser.delegate = delegate
-            parser.parse()
-            newPreset = delegate.preset
-            return newPreset
-        } catch {
-            throw error
-        }
-    }
-    
-    func fillPresetElements() {
-        guard let preset = getSourceJosmPresets() else { return }
-        guard let path = Bundle.main.url(forResource: "defaultPresets", withExtension: "xml") else { return }
-        do {
-            let data = try Data(contentsOf: path)
-            let parser = XMLParser(data: data)
-            let delegate = PresetElementsParser(emptyPreset: preset)
-            delegate.preset = preset
-            parser.delegate = delegate
-            parser.parse()
-            AppSettings.settings.categories = delegate.preset.category
-        } catch {
-            print(error)
-        }
-        for category in AppSettings.settings.categories {
-            for item in category.item {
-                var dict: [String: String] = [:]
-                for elem in item.elements {
-                    switch elem {
-                    case let .key(key, value):
-                        dict[key] = value
-                    default:
-                        continue
-                    }
-                }
-                if dict.isEmpty == false {
-                    AppSettings.settings.itemPathes[dict] = ItemPath(category: category.name, group: nil, item: item.name)
-                }
-            }
-            for group in category.group {
-                for item in group.item {
-                    var dict: [String: String] = [:]
-                    for elem in item.elements {
-                        switch elem {
-                        case let .key(key, value):
-                            dict[key] = value
-                        default:
-                            continue
-                        }
-                    }
-                    if dict.isEmpty == false {
-                        AppSettings.settings.itemPathes[dict] = ItemPath(category: category.name, group: group.name, item: item.name)
-                    }
-                }
+        let skeleton = try XMLDecoder().decode(Presets.self, from: data)
+        let elements = PresetElementsParser(emptyPreset: skeleton)
+        try parse(elements)
+        categories = elements.preset.category
+        let references = ChunkElementsParser()
+        try parse(references)
+        chunks = references.chunks
+        guard !categories.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+
+        for category in categories {
+            for item in category.item + category.group.flatMap(\.item) {
+                guard let path = item.path else { throw CocoaError(.fileReadCorruptFile) }
+                items[path] = item
+                if names[item.name] == nil { names[item.name] = path }
+                var tags: [String: String] = [:]
+                for case let .key(key, value) in item.elements { tags[key] = value }
+                if !tags.isEmpty { itemPaths[tags] = path }
             }
         }
-        // the frequently used preset Building and Entrance do not have key=value pairs, and therefore it is not pulled up to objects. We enter it manually by copying the data from the xml file
+        indexCommonValues()
+    }
+
+    private mutating func indexCommonValues() {
         let buildingValues = ["allotment_house", "bakehouse", "barn", "basilica", "boathouse", "bunker", "cabin", "carport", "cathedral", "chapel", "church", "college", "commercial", "construction", "cowshed", "digester", "farm_auxiliary", "fire_station", "garage", "garages", "gasometer", "gatehouse", "grandstand", "greenhouse", "hangar", "hospital", "industrial", "kindergarten", "kiosk", "manufacture", "monastery", "mosque", "office", "pavilion", "parking", "public", "retail", "riding_hall", "roof", "ruins", "school", "service", "shed", "silo", "sports_centre", "sports_hall", "stable", "storage_tank", "sty", "supermarket", "synagogue", "temple", "tent", "toilets", "train_station", "transformer_tower", "transportation", "university", "warehouse", "yes"]
         let buildingPath = ItemPath(category: "Man Made", group: "Man Made", item: "Building")
         for value in buildingValues {
             let dict = ["building": value]
-            AppSettings.settings.itemPathes[dict] = buildingPath
+            itemPaths[dict] = buildingPath
         }
         let residentalBuildingValues = ["residential", "apartments", "ger", "house", "hotel", "hut", "bungalow", "dormitory", "terrace", "detached", "farm", "stilt_house"]
         let residentalBuildingPath = ItemPath(category: "Man Made", group: "Man Made", item: "Residential Building")
         for value in residentalBuildingValues {
             let dict = ["building": value]
-            AppSettings.settings.itemPathes[dict] = residentalBuildingPath
+            itemPaths[dict] = residentalBuildingPath
         }
         let buildingPartValues = ["allotment_house", "bakehouse", "barn", "college", "commercial", "construction", "cowshed", "farm_auxiliary", "garage", "garages", "greenhouse", "hangar", "hospital", "industrial", "office", "parking", "retail", "riding_hall", "roof", "ruins", "school", "shed", "sports_centre", "sports_hall", "supermarket", "toilets", "transportation", "university", "warehouse", "yes"]
         let buildingPartPath = ItemPath(category: "Man Made", group: "Man Made", item: "Building part")
         for value in buildingPartValues {
             let dict = ["building:part": value]
-            AppSettings.settings.itemPathes[dict] = buildingPartPath
+            itemPaths[dict] = buildingPartPath
         }
         let policeValues = ["barracks", "car_pound", "checkpoint", "detention", "naval_base", "offices", "range", "storage", "training_area", "yes"]
         let policePath = ItemPath(category: "Man Made", group: "Man Made", item: "Non-public police facility")
         for value in policeValues {
             let dict = ["police": value]
-            AppSettings.settings.itemPathes[dict] = policePath
+            itemPaths[dict] = policePath
         }
         let entranceValues = ["main", "service", "shop", "exit", "emergency", "staircase", "home", "garage", "yes"]
         let entrancePath = ItemPath(category: "Man Made", group: "Man Made", item: "Entrance")
         for value in entranceValues {
             let dict = ["entrance": value]
-            AppSettings.settings.itemPathes[dict] = entrancePath
+            itemPaths[dict] = entrancePath
         }
-        AppSettings.settings.itemPathes.removeValue(forKey: ["type": "multipolygon"])
+        itemPaths.removeValue(forKey: ["type": "multipolygon"])
     }
 }
 
 class OSMXmlParser: NSObject {
-    var objects: [Int: Any] = [:]
+    var objects: [OSMObjectID: Any] = [:]
     var curNode: Node?
     var curWay: Way?
     var curRelation: Relation?
@@ -213,17 +163,17 @@ extension OSMXmlParser: XMLParserDelegate {
     func parser(_: XMLParser, didEndElement: String, namespaceURI _: String?, qualifiedName _: String?) {
         if didEndElement == "node" {
             guard let node = curNode else { return }
-            objects[node.id] = node
+            objects[OSMObjectID(kind: .node, number: node.id)] = node
             curNode = nil
         }
         if didEndElement == "way" {
             guard let way = curWay else { return }
-            objects[way.id] = way
+            objects[OSMObjectID(kind: .way, number: way.id)] = way
             curWay = nil
         }
         if didEndElement == "relation" {
             guard let relation = curRelation else { return }
-            objects[relation.id] = relation
+            objects[OSMObjectID(kind: .relation, number: relation.id)] = relation
             curRelation = nil
         }
     }
@@ -234,9 +184,7 @@ class PresetElementsParser: NSObject {
     var item: Item = .init(name: "", icon: nil, type: [], elements: [])
     
     var lastCategory: String = ""
-    var categoryOpen = false
     var lastGroup: String?
-    var groupOpen = false
     var itemName: String = ""
     var itemOpen = false
     
@@ -256,12 +204,10 @@ extension PresetElementsParser: XMLParserDelegate {
         if elementName == "category" {
             guard let name = attributeDict["name"] else { return }
             lastCategory = name
-            categoryOpen = true
         }
         if elementName == "group" {
             guard let name = attributeDict["name"] else { return }
             lastGroup = name
-            groupOpen = true
         }
         if elementName == "item" {
             guard let name = attributeDict["name"],
@@ -341,26 +287,22 @@ extension PresetElementsParser: XMLParserDelegate {
         }
         if didEndElement == "group" {
             lastGroup = nil
-            groupOpen = false
         }
         if didEndElement == "category" {
             lastCategory = ""
-            categoryOpen = false
         }
         if didEndElement == "combo" && comboOpen == true {
             comboOpen = false
-            if tmpCombo != nil {
-                let elem = ItemElements.combo(key: tmpCombo!.key, values: tmpCombo!.values, defaultValue: tmpCombo?.defaultValue)
-                result.append(elem)
+            if let combo = tmpCombo {
+                result.append(.combo(key: combo.key, values: combo.values, defaultValue: combo.defaultValue))
                 tmpCombo = nil
-            } else {
-                return
             }
         }
     }
 }
 
 class ChunkElementsParser: NSObject {
+    var chunks: [String: [ItemElements]] = [:]
     var chunkOpen = false
     var lastID = ""
     var result: [ItemElements] = []
@@ -374,7 +316,7 @@ extension ChunkElementsParser: XMLParserDelegate {
         if elementName == "chunk" {
             chunkOpen = true
             guard let id = attributeDict["id"] else { return }
-            AppSettings.settings.chunks[id] = []
+            chunks[id] = []
             lastID = id
         }
         if chunkOpen {
@@ -438,17 +380,14 @@ extension ChunkElementsParser: XMLParserDelegate {
     func parser(_: XMLParser, didEndElement: String, namespaceURI _: String?, qualifiedName _: String?) {
         if didEndElement == "chunk" {
             chunkOpen = false
-            AppSettings.settings.chunks[lastID] = result
+            chunks[lastID] = result
             result = []
         }
         if didEndElement == "combo" && comboOpen == true {
             comboOpen = false
-            if tmpCombo != nil {
-                let elem = ItemElements.combo(key: tmpCombo!.key, values: tmpCombo!.values, defaultValue: tmpCombo?.defaultValue)
-                result.append(elem)
+            if let combo = tmpCombo {
+                result.append(.combo(key: combo.key, values: combo.values, defaultValue: combo.defaultValue))
                 tmpCombo = nil
-            } else {
-                return
             }
         }
     }

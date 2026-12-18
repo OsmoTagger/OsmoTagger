@@ -42,38 +42,13 @@ struct Presets: Codable {
     var category: [Category]
     
     mutating func updateItem(categoryName: String, groupName: String?, itemName: String, newItem: Item) {
-        if groupName == nil {
-            for i in category.indices {
-                if category[i].name == categoryName {
-                    var cat = category.remove(at: i)
-                    for j in cat.item.indices {
-                        if cat.item[j].name == itemName {
-                            cat.item.remove(at: j)
-                            cat.item.insert(newItem, at: j)
-                        }
-                    }
-                    category.insert(cat, at: i)
-                }
-            }
-        } else {
-            for i in category.indices {
-                if category[i].name == categoryName {
-                    var cat = category.remove(at: i)
-                    for j in cat.group.indices {
-                        if cat.group[j].name == groupName {
-                            var gr = cat.group.remove(at: j)
-                            for k in gr.item.indices {
-                                if gr.item[k].name == itemName {
-                                    gr.item.remove(at: k)
-                                    gr.item.insert(newItem, at: k)
-                                }
-                            }
-                            cat.group.insert(gr, at: j)
-                        }
-                    }
-                    category.insert(cat, at: i)
-                }
-            }
+        guard let categoryIndex = category.firstIndex(where: { $0.name == categoryName }) else { return }
+        if let groupName {
+            guard let group = category[categoryIndex].group.firstIndex(where: { $0.name == groupName }),
+                  let item = category[categoryIndex].group[group].item.firstIndex(where: { $0.name == itemName }) else { return }
+            category[categoryIndex].group[group].item[item] = newItem
+        } else if let item = category[categoryIndex].item.firstIndex(where: { $0.name == itemName }) {
+            category[categoryIndex].item[item] = newItem
         }
     }
 }

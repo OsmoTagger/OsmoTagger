@@ -9,43 +9,45 @@ import UIKit
 
 //  The main settings controller.
 class SettingsViewController: SheetViewController, UITableViewDelegate, UITableViewDataSource {
-    var tableView = UITableView()
-    var cellId = "cell"
-    var tableData: [SettingsTableData] = []
-    
+    private let tableView = UITableView(frame: .zero, style: .insetGrouped)
+    private var tableData: [SettingsTableData] = []
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        title = "Settings"
+        navigationItem.backButtonDisplayMode = .minimal
         fillData()
-        setTitleView()
-        setTableView()
+        setupList(tableView)
+        tableView.delegate = self
+        tableView.dataSource = self
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "setting")
     }
-    
-    override func viewWillAppear(_: Bool) {
-        navigationController?.setToolbarHidden(true, animated: false)
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setToolbarHidden(true, animated: animated)
+        tableView.reloadData()
     }
-    
-    override func viewDidDisappear(_: Bool) {}
-    
+
     func fillData() {
         let general = SettingsTableData(name: nil, items: [
-            SettingsCellData(icon: "person.crop.circle", text: "Authorization", link: ""),
-            SettingsCellData(icon: "smartphone.png", text: "Main screen", link: ""),
+            SettingsCellData(icon: "person.crop.circle", text: "OpenStreetMap account", link: ""),
+            SettingsCellData(icon: "slider.horizontal.3", text: "Map controls", link: ""),
             SettingsCellData(icon: "questionmark.circle", text: "Quick guide", link: ""),
-            SettingsCellData(icon: "logsIcon", text: "App logs", link: ""),
+            SettingsCellData(icon: "list.bullet.rectangle", text: "App logs", link: ""),
         ])
         tableData.append(general)
         
-        let gitText = "Join us at GitHub"
-        let support = SettingsTableData(name: "Support and development", items: [
+        let gitText = "OsmoTagger on GitHub"
+        let support = SettingsTableData(name: "Development", items: [
             SettingsCellData(icon: "gitIcon.png", text: gitText, link: "https://github.com/OsmoTagger/OsmoTagger"),
         ])
         tableData.append(support)
-        let osmText = "Map data (c) Openstreetmap contributors"
+        let osmText = "Map data © OpenStreetMap contributors"
         let glText = "Map rendering by GLMap"
         let osmiumText = "Data conversion by Osmium"
         let josmText = "Presets and images from JOSM"
-        let second = SettingsTableData(name: "Thanks", items: [
+        let second = SettingsTableData(name: "Credits", items: [
             SettingsCellData(icon: "osmIcon.jpg", text: osmText, link: "https://www.openstreetmap.org/"),
             SettingsCellData(icon: "globusIcon.png", text: glText, link: "https://globus.software/"),
             SettingsCellData(icon: "osmiumIcon.png", text: osmiumText, link: "https://osmcode.org/"),
@@ -57,32 +59,6 @@ class SettingsViewController: SheetViewController, UITableViewDelegate, UITableV
             SettingsCellData(icon: "gnuIcon.png", text: licenseText, link: "https://www.gnu.org/licenses/gpl-3.0.html"),
         ])
         tableData.append(third)
-    }
-    
-    func setTitleView() {
-        let titleView = SettingsTitleView()
-        titleView.icon.image = UIImage(systemName: "gearshape")
-        titleView.label.text = "Settings"
-        titleView.addConstraints([
-            titleView.heightAnchor.constraint(equalToConstant: 30),
-        ])
-        navigationItem.titleView = titleView
-    }
-    
-    func setTableView() {
-        tableView.rowHeight = UITableView.automaticDimension
-        tableView.estimatedRowHeight = 50
-        tableView.delegate = self
-        tableView.dataSource = self
-        tableView.register(SimpleCell.self, forCellReuseIdentifier: cellId)
-        view.addSubview(tableView)
-        tableView.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            tableView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 25),
-            tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-        ])
     }
     
     func numberOfSections(in _: UITableView) -> Int {
@@ -124,15 +100,21 @@ class SettingsViewController: SheetViewController, UITableViewDelegate, UITableV
         }
     }
         
-    func tableView(_: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard let cell = tableView.dequeueReusableCell(withIdentifier: cellId, for: indexPath) as? SimpleCell else {
-            let cellFail = tableView.dequeueReusableCell(withIdentifier: cellId, for: indexPath)
-            cellFail.textLabel?.text = "Point data loading error"
-            return cellFail
-        }
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "setting", for: indexPath)
         let data = tableData[indexPath.section].items[indexPath.row]
-        cell.icon.icon.image = UIImage(named: data.icon)
-        cell.label.text = data.text
+        var content = UIListContentConfiguration.subtitleCell()
+        content.text = data.text
+        content.image = UIImage(systemName: data.icon) ?? UIImage(named: data.icon)
+        content.imageProperties.maximumSize = CGSize(width: 26, height: 26)
+        content.imageProperties.reservedLayoutSize = CGSize(width: 30, height: 30)
+        if indexPath == IndexPath(row: 0, section: 0) {
+            let settings = AppSettings.settings
+            let status = (try? settings.token) == nil ? "Signed out" : settings.userName ?? "Signed in"
+            content.secondaryText = settings.isDevServer ? "\(status) · Test server" : status
+            content.secondaryTextProperties.color = .secondaryLabel
+        }
+        cell.contentConfiguration = content
         cell.accessoryType = .disclosureIndicator
         return cell
     }

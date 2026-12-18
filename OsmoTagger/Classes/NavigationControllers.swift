@@ -9,11 +9,13 @@ import Foundation
 import UIKit
 
 //  Custom UINavigationController. It opens controllers for displaying saved objects, selecting an object in the case of tapping on several objects, and a tag editing controller.
-class SheetNavigationController: UINavigationController {
+final class SheetNavigationController: UINavigationController {
     var dismissClosure: EmptyBlock?
     var tapCloseClosure: EmptyBlock?
     
-    override func viewDidDisappear(_: Bool) {
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        guard isBeingDismissed || presentingViewController == nil else { return }
         guard let closure = dismissClosure else { return }
         closure()
     }
@@ -32,22 +34,16 @@ class SheetNavigationController: UINavigationController {
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
-    
-    func setViewControllers(_ viewControllers: [UIViewController], animated: Bool, completion: EmptyBlock?) {
-        CATransaction.begin()
-        CATransaction.setCompletionBlock(completion)
-        setViewControllers(viewControllers, animated: animated)
-        CATransaction.commit()
-    }
 }
 
 //  UINavigationController for navigating presets
-class CategoryNavigationController: UINavigationController {
+final class CategoryNavigationController: UINavigationController {
     var callbackClosure: (([String: String]) -> Void)?
     var objectProperties: [String: String] = [:]
     
-    override func viewDidDisappear(_: Bool) {
-        guard let clouser = callbackClosure else { return }
-        clouser(objectProperties)
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        guard isBeingDismissed || presentingViewController == nil else { return }
+        callbackClosure?(objectProperties)
     }
 }

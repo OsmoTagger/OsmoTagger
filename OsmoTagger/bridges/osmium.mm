@@ -45,6 +45,7 @@ extern "C" NSString* osmium_convert(NSString *input, NSString *output) {
         printf("Second pass (of two) through input file...\n");
         
         options_type options{};
+        options.type = "@type";
         options.id = "@id";
         options.version = "version";
         Ruleset linear_ruleset;

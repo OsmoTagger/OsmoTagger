@@ -7,120 +7,101 @@
 
 import UIKit
 
-class ScreenManager {
-    var navController: SheetNavigationController?
-    
+@MainActor
+final class ScreenManager {
+    private(set) var navController: SheetNavigationController?
+
     var moveUpClosure: EmptyBlock?
     var moveLeftClosure: EmptyBlock?
     var moveRightClosure: EmptyBlock?
     var moveDownClosure: EmptyBlock?
     var removeTappedObjectsClosure: EmptyBlock?
-    
+
     let childWidth: CGFloat = 320
-    
+
     // MARK: CHANGESET
 
     func openSavedNodesVC(parent: UIViewController) {
-        let savedNodesVC = SavedNodesViewController()
-        openViewController(parent: parent, newVC: savedNodesVC)
+        let savedNodesVC = SavedNodesViewController(store: AppSettings.settings.drafts)
+        savedNodesVC.delegate = parent as? UpdateSourceDataProtocol
+        openViewController(parent: parent, newVC: savedNodesVC, expanded: true)
     }
-    
+
     // MARK: SETTINGS
 
     func openSettings(parent: UIViewController) {
         let vc = SettingsViewController()
-        openViewController(parent: parent, newVC: vc)
+        openViewController(parent: parent, newVC: vc, expanded: true)
     }
-    
-    // MARK: SELECT OBJECT VC
 
     func openSelectObjectVC(parent: UIViewController, objects: [OSMAnyObject]) {
-        let viewControllers: [UIViewController]
-        if isPad {
-            viewControllers = (parent.children.first as? UINavigationController)?.viewControllers ?? []
+        if let select = navController?.viewControllers.first as? SelectObjectViewController {
+            select.objects = objects
+            select.fillData()
+            navController?.popToRootViewController(animated: true)
         } else {
-            viewControllers = navController?.viewControllers ?? []
-        }
-        
-        if viewControllers.count > 0,
-           let selectVC = viewControllers[0] as? SelectObjectViewController
-        {
-            selectVC.objects = objects
-            selectVC.fillData()
-            if viewControllers.count == 1 {
-                selectVC.tableView.reloadSections(IndexSet(integer: 0), with: .automatic)
-            } else {
-                navController?.setViewControllers([viewControllers[0]], animated: true, completion: {
-                    selectVC.tableView.reloadData()
-                })
-            }
-        } else {
-            let selectVC = SelectObjectViewController(objects: objects)
-            selectVC.deinitClosure = { [weak self] in
-                self?.removeTappedObjectsClosure?()
-            }
-            openViewController(parent: parent, newVC: selectVC)
+            openViewController(parent: parent, newVC: SelectObjectViewController(objects: objects))
         }
     }
-    
-    // MARK: EDIT OBJECT VC
 
     func editObject(parent: UIViewController, object: OSMAnyObject) {
-        let viewControllers: [UIViewController]
-        if isPad {
-            viewControllers = (parent.children.first as? UINavigationController)?.viewControllers ?? []
+        let current = AppSettings.settings.drafts.changes[object.objectID]?.object ?? object
+        if let editor = navController?.viewControllers.first as? EditObjectViewController {
+            editor.updateViewController(newObject: current)
         } else {
-            viewControllers = navController?.viewControllers ?? []
-        }
-        if viewControllers.count > 0,
-           let _ = viewControllers[0] as? EditObjectViewController
-        {
-            for controller in viewControllers {
-                if let editVC = controller as? EditObjectViewController {
-                    editVC.updateViewController(newObject: object)
-                }
-            }
-        } else {
-            let editVC = EditObjectViewController(object: object)
-            openViewController(parent: parent, newVC: editVC)
+            openViewController(parent: parent, newVC: EditObjectViewController(object: current))
         }
     }
-    
-    // MARK: OPEN VC
-    
-    private func openViewController(parent: UIViewController, newVC: UIViewController) {
-        if let navVC = navController {
-            navVC.setViewControllers([newVC], animated: true)
-        } else {
-            navController = SheetNavigationController(rootViewController: newVC)
-            if isPad {
-                slideViewController(parent: parent)
-            } else {
-                presentViewController(parent: parent)
+
+    private func openViewController(parent: UIViewController, newVC: UIViewController, expanded: Bool = false) {
+        if let nav = navController {
+            if nav.viewControllers.first is SelectObjectViewController {
+                removeTappedObjectsClosure?()
             }
+            nav.setViewControllers([newVC], animated: true)
+            if expanded, let sheet = nav.sheetPresentationController {
+                sheet.animateChanges { sheet.selectedDetentIdentifier = .large }
+            }
+            return
+        }
+        navController = SheetNavigationController(rootViewController: newVC)
+        if parent.traitCollection.userInterfaceIdiom == .pad && parent.view.bounds.width >= childWidth + 320 {
+            slideViewController(parent: parent)
+        } else {
+            if expanded { navController?.sheetPresentationController?.selectedDetentIdentifier = .large }
+            presentViewController(parent: parent)
         }
     }
-    
+
+    private func clearSelection() {
+        AppSettings.settings.editableObject = nil
+        removeTappedObjectsClosure?()
+    }
+
     private func presentViewController(parent: UIViewController) {
         guard let navVC = navController else { return }
         navVC.dismissClosure = { [weak self] in
-            guard let self = self else { return }
+            guard let self else { return }
+            self.clearSelection()
             self.moveDownClosure?()
             self.navController = nil
         }
         moveUpClosure?()
         parent.present(navVC, animated: true)
     }
-    
+
     private func slideViewController(parent: UIViewController) {
         guard let navVC = navController else { return }
-        let childAnchor = NSLayoutConstraint(item: navVC.view, attribute: .trailing, relatedBy: .equal, toItem: parent.view, attribute: .trailing, multiplier: 1, constant: childWidth)
+        let childAnchor = navVC.view.trailingAnchor.constraint(equalTo: parent.view.trailingAnchor, constant: childWidth)
         navVC.view.translatesAutoresizingMaskIntoConstraints = false
         navVC.tapCloseClosure = { [weak navVC, weak self, weak childAnchor, weak parent] in
+            guard navVC?.view.isUserInteractionEnabled == true else { return }
+            navVC?.view.isUserInteractionEnabled = false
             UIView.animate(withDuration: 0.2, animations: { [weak self, weak childAnchor, weak parent] in
                 guard let self = self,
                       let childAnchor = childAnchor,
                       let parent = parent else { return }
+                self.clearSelection()
                 self.moveRightClosure?()
                 childAnchor.constant = self.childWidth
                 parent.view.layoutIfNeeded()
@@ -133,20 +114,20 @@ class ScreenManager {
         }
         parent.addChild(navVC)
         parent.view.addSubview(navVC.view)
-        navVC.didMove(toParent: parent)
         NSLayoutConstraint.activate([
             navVC.view.topAnchor.constraint(equalTo: parent.view.topAnchor),
             childAnchor,
             navVC.view.widthAnchor.constraint(equalToConstant: childWidth),
             navVC.view.bottomAnchor.constraint(equalTo: parent.view.bottomAnchor),
         ])
+        navVC.didMove(toParent: parent)
         parent.view.layoutIfNeeded()
         UIView.animate(withDuration: 0.2, animations: { [weak self, weak childAnchor] in
-            guard let self = self else { return }
+            guard let self else { return }
             self.moveLeftClosure?()
             childAnchor?.constant = 0
             parent.view.layoutIfNeeded()
         })
     }
 }
-    
+

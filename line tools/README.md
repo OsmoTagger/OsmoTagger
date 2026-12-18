@@ -1,10 +1,5 @@
-#  README
+# Preset checker
 
-This is a console utility, that was created to simplify the development of file parsing defaultpresets.xml , which stores the Josm presets.
-To use it, you need to comment out the lines in the "OSM structures" file:
+Select **Line tools** in Xcode and run the macOS command-line target. It reads the bundled `defaultPresets.xml` with the same parser as the iOS app and reports counts of categories, presets and reusable chunks. A parsing failure or a tag mapping that points to a missing preset produces a nonzero exit status.
 
-1. import GLMap
-2. func getVectorObject()
-
-The AppSettings class is an analogue of the singleton AppSettings mobile application.
-
+The shared OSM structures conditionally compile their GLMap integration. Both targets build from the same sources.

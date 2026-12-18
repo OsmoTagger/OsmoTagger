@@ -14,7 +14,7 @@ import UIKit
 class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
-        GLMapManager.activate(apiKey: ApiKeys.glAPIKey)
+        GLMapManager.activate(apiKey: AppSettings.settings.mapAPIKey)
         return true
     }
 

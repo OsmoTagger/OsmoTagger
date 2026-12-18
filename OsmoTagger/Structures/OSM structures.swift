@@ -1,12 +1,14 @@
 // структура xml файла для создания changeSet'а и для чтения входящего xml с данными немного разная
 
 import Foundation
+#if canImport(GLMap)
 import GLMap
+#endif
 import XMLCoder
 
 // MARK: changeSet structures
 
-struct osmChange: Decodable, Encodable, DynamicNodeEncoding {
+struct osmChange: Encodable, DynamicNodeEncoding {
     static func nodeEncoding(for key: CodingKey) -> XMLEncoder.NodeEncoding {
         switch key {
         case CodingKeys.version:
@@ -31,12 +33,14 @@ struct osmChange: Decodable, Encodable, DynamicNodeEncoding {
         case delete
     }
     
-    init(sendObjs: [OSMAnyObject], deleteObjs: [OSMAnyObject]) {
+    init(sendObjs: [OSMAnyObject], deleteObjs: [OSMAnyObject]) throws {
+        guard !sendObjs.isEmpty || !deleteObjs.isEmpty else { throw UploadError.empty }
         var delete = Delete(node: [], way: [], relation: [])
         for object in deleteObjs {
+            guard object.id > 0 else { throw UploadError.invalidDeletion }
             switch object.type {
             case .node:
-                guard let node = object.getNode() else { continue }
+                guard let node = object.getNode() else { throw UploadError.invalidObject(object.id) }
                 delete.node.append(node)
             case .way, .closedway:
                 let way = object.getWay()
@@ -50,21 +54,23 @@ struct osmChange: Decodable, Encodable, DynamicNodeEncoding {
         var create = Create(node: [], way: [])
         var modify = Modify(node: [], way: [], relation: [])
         for object in sendObjs {
+            guard object.id != 0 else { throw UploadError.invalidObject(object.id) }
             if object.id < 0 {
+                guard !object.tag.isEmpty else { throw UploadError.untaggedPoint }
                 switch object.type {
                 case .node:
-                    guard let node = object.getNode() else { continue }
+                    guard let node = object.getNode() else { throw UploadError.invalidObject(object.id) }
                     create.node.append(node)
                 case .way, .closedway:
                     let way = object.getWay()
                     create.way.append(way)
-                default:
-                    continue
+                case .multipolygon:
+                    throw UploadError.invalidObject(object.id)
                 }
             } else {
                 switch object.type {
                 case .node:
-                    guard let node = object.getNode() else { continue }
+                    guard let node = object.getNode() else { throw UploadError.invalidObject(object.id) }
                     modify.node.append(node)
                 case .way, .closedway:
                     let way = object.getWay()
@@ -157,7 +163,7 @@ struct Relation: Codable, DynamicNodeEncoding {
     }
 }
 
-struct Member: Codable, DynamicNodeEncoding {
+struct Member: Equatable, Codable, DynamicNodeEncoding {
     static func nodeEncoding(for key: CodingKey) -> XMLEncoder.NodeEncoding {
         switch key {
         case CodingKeys.type:
@@ -182,7 +188,7 @@ struct Member: Codable, DynamicNodeEncoding {
     }
 }
 
-struct Node: Decodable, Encodable, DynamicNodeEncoding {
+struct Node: Equatable, Decodable, Encodable, DynamicNodeEncoding {
     static func nodeEncoding(for key: CodingKey) -> XMLEncoder.NodeEncoding {
         switch key {
         case CodingKeys.id:
@@ -264,7 +270,7 @@ struct Way: Codable, DynamicNodeEncoding {
     }
 }
 
-struct ND: Codable, DynamicNodeEncoding {
+struct ND: Equatable, Codable, DynamicNodeEncoding {
     static func nodeEncoding(for key: CodingKey) -> XMLEncoder.NodeEncoding {
         switch key {
         case CodingKeys.ref:
@@ -280,7 +286,46 @@ struct ND: Codable, DynamicNodeEncoding {
     }
 }
 
+enum UploadError: LocalizedError {
+    case empty, untaggedPoint, invalidDeletion, invalidObject(Int)
+
+    var errorDescription: String? {
+        switch self {
+        case .empty: return "Select at least one change."
+        case .untaggedPoint: return "Add a tag to each new point before publishing."
+        case .invalidDeletion: return "New objects cannot be marked for deletion."
+        case .invalidObject(let id): return "Check the geometry of object \(id) before publishing."
+        }
+    }
+}
+
+// OSM assigns numbers independently to nodes, ways and relations.
+struct OSMObjectID: Hashable {
+    enum Kind: String { case node, way, relation }
+    let kind: Kind
+    let number: Int
+}
+
 enum OSMObjectType: String, Comparable, Codable {
+    var kind: OSMObjectID.Kind {
+        switch self {
+        case .node: return .node
+        case .way, .closedway: return .way
+        case .multipolygon: return .relation
+        }
+    }
+
+    var displayName: String {
+        switch self {
+        case .node: return "Point"
+        case .way: return "Way"
+        case .closedway: return "Closed way"
+        case .multipolygon: return "Relation"
+        }
+    }
+
+    var iconName: String { "osm_element_\(rawValue)" }
+
     static func < (lhs: OSMObjectType, rhs: OSMObjectType) -> Bool {
         return lhs.rawValue < rhs.rawValue
     }
@@ -292,7 +337,7 @@ enum OSMObjectType: String, Comparable, Codable {
 }
 
 //  A universal structure that stores all the data for conversion to Node and Way. The entire application works with it, and only before sending data to the server is encoded into the desired object, depending on the type
-struct OSMAnyObject: Codable {
+struct OSMAnyObject: Equatable, Codable {
     var type: OSMObjectType
     let id: Int
     var version: Int
@@ -305,22 +350,19 @@ struct OSMAnyObject: Codable {
     var nodes: [Int: Node]
     var members: [Member]
     var vectorString: String
-    var vector: GLMapVectorObject {
-        get {
-            do {
-                let vectors = try GLMapVectorObject.createVectorObjects(fromGeoJSON: vectorString)
-                return vectors.object(at: 0)
-            } catch {
-                print(error)
-                return GLMapVectorObject()
-            }
-        }
-        set {
-            let string = newValue.asGeoJSON()
-            vectorString = string
-        }
+    var objectID: OSMObjectID { OSMObjectID(kind: type.kind, number: id) }
+
+    var properties: [String: String] {
+        Dictionary(tag.map { ($0.k, $0.v) }, uniquingKeysWith: { _, last in last })
     }
-    
+
+    #if canImport(GLMap)
+    var vector: GLMapVectorObject? {
+        guard !vectorString.isEmpty, let vectors = try? GLMapVectorObject.createVectorObjects(fromGeoJSON: vectorString),
+              vectors.count > 0 else { return nil }
+        return vectors[0]
+    }
+
     init(type: OSMObjectType, id: Int, version: Int, changeset: Int, lat: Double?, lon: Double?, tag: [Tag], nd: [ND], nodes: [Int: Node], members: [Member], vector: GLMapVectorObject) {
         self.type = type
         self.id = id
@@ -338,6 +380,7 @@ struct OSMAnyObject: Codable {
         self.members = members
         vectorString = vector.asGeoJSON()
     }
+    #endif
     
     func getRelation() -> Relation {
         let relation = Relation(id: id, version: version, changeset: changeset, member: members, tag: tag)

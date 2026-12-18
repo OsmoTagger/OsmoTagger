@@ -103,7 +103,9 @@ void ExportFormatJSON::add_attributes(const osmium::OSMObject& object) {
 
     if (!options().id.empty()) {
         m_writer.String(options().id);
-        m_writer.Int64(object.type() == osmium::item_type::area ? osmium::area_id_to_object_id(object.id()) : object.id());
+        // GLMap converts numeric properties to floating point. Preserve the full OSM ID.
+        const auto id = object.type() == osmium::item_type::area ? osmium::area_id_to_object_id(object.id()) : object.id();
+        m_writer.String(std::to_string(id));
     }
 
     if (!options().version.empty()) {

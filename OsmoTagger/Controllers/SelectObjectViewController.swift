@@ -1,128 +1,58 @@
-//
-//  SelectObjectViewController.swift
-//  OSM editor
-//
-//  Created by Arkadiy on 29.03.2023.
-//
-
 import UIKit
 
-//  The controller that is called if several objects are detected under the tap to provide a choice.
-class SelectObjectViewController: SheetViewController, UITableViewDelegate, UITableViewDataSource {
-    //  Called when the controller is closed, to remove the backlight of the tapped objects.
-    var deinitClosure: EmptyBlock?
-    
+final class SelectObjectViewController: SheetViewController, UITableViewDelegate, UITableViewDataSource {
     var objects: [OSMAnyObject]
-    
-    var tableView = UITableView()
-    var cellId = "cell"
-    var tableData: [SelectObjectCellData] = []
-    
+    private let tableView = UITableView(frame: .zero, style: .insetGrouped)
+
     init(objects: [OSMAnyObject]) {
         self.objects = objects
         super.init()
     }
 
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-    
-    deinit {
-        deinitClosure?()
-    }
-    
     override func viewDidLoad() {
-        fillData()
-        setTableView()
-    }
-    
-    override func viewWillAppear(_: Bool) {
-        navigationController?.setToolbarHidden(true, animated: true)
-    }
-    
-    func fillData() {
-        tableData = []
-        for object in objects {
-            var properties: [String: String] = [:]
-            for tag in object.tag {
-                properties[tag.k] = tag.v
-            }
-            var data = SelectObjectCellData(iconItem: nil, type: object.type, itemLabel: nil, idLabel: String(object.id))
-            let pathes = PresetClient().getItemsFromTags(properties: properties)
-            // Defining the preset of the object.
-            if let path = pathes.first {
-                if let item = PresetClient().getItemFromPath(path: path) {
-                    data.iconItem = item.icon
-                    data.itemLabel = item.name
-                }
-            }
-            tableData.append(data)
-        }
-        // Sorting objects by type.
-        tableData = tableData.sorted(by: { item1, item2 -> Bool in
-            item1.type < item2.type
-        })
-        title = "\(objects.count) objects"
-    }
-    
-    func setTableView() {
-        tableView.rowHeight = UITableView.automaticDimension
-        tableView.estimatedRowHeight = 50
+        super.viewDidLoad()
+        setupList(tableView)
         tableView.delegate = self
         tableView.dataSource = self
-        tableView.register(SelectObjectCell.self, forCellReuseIdentifier: cellId)
-        view.addSubview(tableView)
-        tableView.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            tableView.topAnchor.constraint(equalTo: view.topAnchor),
-            tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-        ])
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "object")
+        NotificationCenter.default.addObserver(self, selector: #selector(fillData), name: .presetsLoaded, object: nil)
     }
-    
-    func tableView(_: UITableView, numberOfRowsInSection _: Int) -> Int {
-        return tableData.count
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setToolbarHidden(true, animated: animated)
+        fillData()
     }
-    
+
+    @objc func fillData() {
+        let drafts = AppSettings.settings.drafts.changes
+        objects.removeAll { $0.id < 0 && drafts[$0.objectID] == nil }
+        objects.sort { ($0.type, $0.id) < ($1.type, $1.id) }
+        title = "\(objects.count) object\(objects.count == 1 ? "" : "s")"
+        tableView.reloadData()
+    }
+
+    private func currentObject(at row: Int) -> OSMAnyObject {
+        var original = objects[row]
+        if let draft = AppSettings.settings.drafts.changes[original.objectID] { return draft.object }
+        // A draft outside the downloaded area may have been discarded in the editor.
+        if original.properties != original.oldTags {
+            original.tag = original.oldTags.map { Tag(k: $0.key, v: $0.value) }
+        }
+        return original
+    }
+
+    func tableView(_: UITableView, numberOfRowsInSection _: Int) -> Int { objects.count }
+
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cellFail = tableView.dequeueReusableCell(withIdentifier: cellId, for: indexPath)
-        cellFail.textLabel?.text = "Point data loading error"
-        guard let cell = tableView.dequeueReusableCell(withIdentifier: cellId, for: indexPath) as? SelectObjectCell else { return cellFail }
-        let data = tableData[indexPath.row]
-        if let iconItem = data.iconItem {
-            cell.iconItem.icon.image = UIImage(named: iconItem)
-            cell.iconItem.isHidden = false
-        } else {
-            cell.iconItem.isHidden = true
-        }
-        var iconName = ""
-        switch data.type {
-        case .node:
-            iconName = "osm_element_node"
-        case .way:
-            iconName = "osm_element_way"
-        case .closedway:
-            iconName = "osm_element_closedway"
-        case .multipolygon:
-            iconName = "osm_element_multipolygon"
-        }
-        cell.iconType.image = UIImage(named: iconName)
-        let itemText = data.itemLabel ?? "Unknown"
-        cell.itemLabel.text = itemText
-        cell.idLabel.text = "id: " + data.idLabel
+        let cell = tableView.dequeueReusableCell(withIdentifier: "object", for: indexPath)
+        cell.contentConfiguration = currentObject(at: indexPath.row).listContent()
         cell.accessoryType = .disclosureIndicator
         return cell
     }
-    
-    //  Opening the object for editing by tap.
+
     func tableView(_: UITableView, didSelectRowAt indexPath: IndexPath) {
-        let idString = tableData[indexPath.row].idLabel
-        guard let id = Int(idString) else { return }
-        for object in objects where object.id == id {
-            let vc = EditObjectViewController(object: object)
-            navigationController?.pushViewController(vc, animated: true)
-        }
+        let editor = EditObjectViewController(object: currentObject(at: indexPath.row))
+        navigationController?.pushViewController(editor, animated: true)
     }
 }

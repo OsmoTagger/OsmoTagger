@@ -1,153 +1,62 @@
-//
-//  Buttons.swift
-//  OpenStreetEditor
-//
-//  Created by Аркадий Торвальдс on 26.07.2023.
-//
-
-import Foundation
 import UIKit
 
 class MapButton: UIButton {
-    func configure(image: String) {
-        var icon: UIImage?
-        icon = UIImage(systemName: image)
-        if icon == nil {
-            icon = UIImage(named: image)
-        }
-        tintColor = .black
-        setImage(icon, for: .normal)
-        layer.cornerRadius = 5
-        translatesAutoresizingMaskIntoConstraints = false
-        backgroundColor = .white
-    }
-}
-
-// DrawButton on MapViewController
-class DrawButton: MapButton {
-    var isActive = false {
-        didSet {
-            if isActive {
-                backgroundColor = .systemGray3
-            } else {
-                backgroundColor = .white
-            }
-        }
-    }
-}
-
-//  Custom button for switching to the controller of saved objects
-class SavedObjectButton: MapButton {
-    private let circle: UIView = {
-        let view = UIView()
-        let counts = AppSettings.settings.savedObjects.count + AppSettings.settings.deletedObjects.count
-        if counts == 0 {
-            view.isHidden = true
-        } else {
-            view.isHidden = false
-            view.backgroundColor = .systemRed
-        }
-        view.layer.cornerRadius = 9
-        view.translatesAutoresizingMaskIntoConstraints = false
-        return view
-    }()
-
-    private let label: UILabel = {
-        let label = UILabel()
-        label.font = UIFont.boldSystemFont(ofSize: 14)
-        label.text = String(AppSettings.settings.savedObjects.count + AppSettings.settings.deletedObjects.count)
-        label.textColor = .white
-        label.textAlignment = .center
-        label.translatesAutoresizingMaskIntoConstraints = false
-        return label
-    }()
-
-    private var lastCount = AppSettings.settings.savedObjects.count + AppSettings.settings.deletedObjects.count
-
-    init() {
+    init(icon: String, label: String, title: String? = nil, primary: Bool = false) {
         super.init(frame: .zero)
-        setupConstrains()
-        AppSettings.settings.savedNodesCounterClosure = { [weak self] in
-            DispatchQueue.main.async { [weak self] in
-                self?.update()
-            }
+        var style = UIButton.Configuration.filled()
+        style.cornerStyle = .capsule
+        style.baseBackgroundColor = primary ? .systemBlue : .secondarySystemGroupedBackground
+        style.baseForegroundColor = primary ? .white : .label
+        style.image = UIImage(systemName: icon)
+        style.preferredSymbolConfigurationForImage = .init(pointSize: 17, weight: .semibold)
+        style.title = title
+        style.titleLineBreakMode = .byTruncatingTail
+        style.imagePadding = title == nil ? 0 : 8
+        style.contentInsets = .init(top: 0, leading: title == nil ? 0 : 16, bottom: 0, trailing: title == nil ? 0 : 16)
+        configuration = style
+        accessibilityLabel = label
+        translatesAutoresizingMaskIntoConstraints = false
+        heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
+        if title == nil {
+            let width = widthAnchor.constraint(equalToConstant: 48)
+            width.priority = UILayoutPriority(999) // A hidden stack item collapses to zero.
+            width.isActive = true
         }
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.16
+        layer.shadowRadius = 6
+        layer.shadowOffset = CGSize(width: 0, height: 2)
     }
 
     @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    private func setupConstrains() {
-        addSubview(circle)
-        addSubview(label)
-        NSLayoutConstraint.activate([
-            circle.widthAnchor.constraint(equalToConstant: 18),
-            circle.heightAnchor.constraint(equalToConstant: 18),
-            circle.centerXAnchor.constraint(equalTo: trailingAnchor, constant: -3),
-            circle.centerYAnchor.constraint(equalTo: topAnchor, constant: 3),
-            label.centerXAnchor.constraint(equalTo: circle.centerXAnchor),
-            label.centerYAnchor.constraint(equalTo: circle.centerYAnchor),
-        ])
-    }
-    
-    // Method update count and of saved, created and deleted objects
-    private func update() {
-        let counts = AppSettings.settings.savedObjects.count + AppSettings.settings.deletedObjects.count
-        guard lastCount != counts else { return }
-        if lastCount == 0 {
-            circle.isHidden = false
-        }
-        lastCount = counts
-        UIView.animate(withDuration: 0.4, animations: {
-            self.circle.transform = CGAffineTransform(scaleX: 1.5, y: 1.5)
-            self.label.transform = CGAffineTransform(rotationAngle: -.pi)
-        }) { _ in
-            UIView.animate(withDuration: 0.4) {
-                self.circle.transform = .identity
-                self.label.transform = .identity
-            } completion: { _ in
-                if counts == 0 {
-                    self.circle.isHidden = true
-                    self.label.text = nil
-                } else {
-                    self.circle.backgroundColor = .systemRed
-                    self.label.text = String(counts)
-                }
-            }
-        }
-    }
+    required init?(coder: NSCoder) { fatalError() }
 }
 
-// The button that is used to select the tag values from the list. Used on the tag editing controller and ItemVC
-class SelectButton: UIButton {
-    var selectClosure: ((String) -> Void)?
-    var key: String?
-    var values: [String] = []
-    var indexPath: IndexPath?
-}
+final class SavedObjectButton: MapButton {
+    private let badge = UILabel()
 
-// Angle button in MapButtonsView on MapVC
-class AngleButton: UIView {
-    var image: UIImageView = {
-        let icon = UIImageView()
-        icon.image = UIImage(systemName: "location.north.line.fill")?.withTintColor(.black, renderingMode: .alwaysOriginal)
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        return icon
-    }()
-    
-    convenience init() {
-        self.init(frame: .zero)
-        translatesAutoresizingMaskIntoConstraints = false
-        setupConstrains()
-    }
-    
-    func setupConstrains() {
-        addSubview(image)
+    init() {
+        super.init(icon: "tray.full", label: "Review changes")
+        badge.font = .monospacedDigitSystemFont(ofSize: 12, weight: .bold)
+        badge.textAlignment = .center
+        badge.backgroundColor = .systemBlue
+        badge.textColor = .white
+        badge.layer.cornerRadius = 10
+        badge.clipsToBounds = true
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(badge)
         NSLayoutConstraint.activate([
-            image.centerXAnchor.constraint(equalTo: centerXAnchor),
-            image.centerYAnchor.constraint(equalTo: centerYAnchor),
+            badge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: 4),
+            badge.topAnchor.constraint(equalTo: topAnchor, constant: -4),
+            badge.heightAnchor.constraint(equalToConstant: 20),
+            badge.widthAnchor.constraint(greaterThanOrEqualToConstant: 20),
         ])
+        update(count: AppSettings.settings.drafts.changes.count)
+    }
+
+    func update(count: Int) {
+        badge.isHidden = count == 0
+        badge.text = count > 99 ? " 99+ " : " \(count) "
+        accessibilityValue = "\(count) pending change\(count == 1 ? "" : "s")"
     }
 }

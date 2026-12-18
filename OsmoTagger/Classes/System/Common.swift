@@ -6,13 +6,12 @@
 //
 
 import Foundation
-import UIKit
 
 typealias EmptyBlock = () -> Void
-typealias TagBlock = ([String: String]) -> Void
 
-let isPad = UIDevice.current.userInterfaceIdiom == .pad
-
+@MainActor
 public func Log(_ log: String) {
-    AppSettings.settings.logs.append(log)
+    var logs = AppSettings.settings.logs
+    logs.append(log)
+    AppSettings.settings.logs = Array(logs.suffix(1000))
 }

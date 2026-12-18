@@ -1,191 +1,120 @@
-//
-//  AuthViewController.swift
-//  OSM editor
-//
-//  Created by Arkadiy on 12.04.2023.
-//
-
-import SafariServices
 import UIKit
 
-//  Authorization ViewController
-class AuthViewController: SheetViewController {
-    let topLabel = UILabel()
-    let toggle = UISwitch()
-    let authResult = AuthResultView()
-    let userView = UserInfoView()
-    
-    var flexibleSpace = UIBarButtonItem()
-    var loginButton = UIBarButtonItem()
-    var signOutButton = UIBarButtonItem()
-    var checkButton = UIBarButtonItem()
-    
+final class AuthViewController: SheetViewController, UITableViewDelegate, UITableViewDataSource {
+    private let settings = AppSettings.settings
+    private let tableView = UITableView(frame: .zero, style: .insetGrouped)
+    private var user: OSMUser?
+    private var busy = false
+    private var signedIn = false
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        
-        view.backgroundColor = .systemBackground
-        
-        // Set buttons
-        flexibleSpace = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
-        loginButton = UIBarButtonItem(title: "Login", style: .done, target: self, action: #selector(tapAuthButton))
-        signOutButton = UIBarButtonItem(title: "Sign out", style: .plain, target: self, action: #selector(tapSignout))
-        checkButton = UIBarButtonItem(title: "Check", style: .plain, target: self, action: #selector(tapCheckButton))
-        navigationController?.setToolbarHidden(false, animated: false)
-        
-        setTitleView()
-        updateToolBar()
-        setWarningLabel()
-        setServerTogle()
-        setAuthResult()
-        authResult.translatesAutoresizingMaskIntoConstraints = false
+        title = "OpenStreetMap"
+        setupList(tableView)
+        tableView.delegate = self
+        tableView.dataSource = self
     }
-    
-    override func viewDidDisappear(_: Bool) {}
-    
-    //  The method updates the buttons depending on the authorization result.
-    func updateToolBar() {
-        if AppSettings.settings.token == nil {
-            toolbarItems = [flexibleSpace, loginButton, flexibleSpace]
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setToolbarHidden(true, animated: animated)
+        reloadAccount()
+    }
+
+    private func reloadAccount() {
+        do {
+            signedIn = try settings.token != nil
+        } catch {
+            signedIn = false
+            showAction(message: error.localizedDescription, addAlerts: [])
+        }
+        if !signedIn { user = nil }
+        tableView.reloadData()
+    }
+
+    func numberOfSections(in _: UITableView) -> Int { 2 }
+
+    func tableView(_: UITableView, numberOfRowsInSection section: Int) -> Int {
+        section == 0 ? 2 : signedIn ? 3 : 1
+    }
+
+    func tableView(_: UITableView, titleForHeaderInSection section: Int) -> String? {
+        section == 0 ? "Server" : "Account"
+    }
+
+    func tableView(_: UITableView, titleForFooterInSection section: Int) -> String? {
+        if section == 0 {
+            if !settings.drafts.changes.isEmpty { return "Publish or discard your pending changes before switching servers." }
+            return settings.isDevServer ? "Changes go to the test server, which uses a separate account." : "Published edits are visible on OpenStreetMap."
+        }
+        return "Sign in on OpenStreetMap to publish changes. OsmoTagger does not receive your password."
+    }
+
+    func tableView(_: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
+        let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
+        var content = cell.defaultContentConfiguration()
+        content.secondaryTextProperties.numberOfLines = 0
+        if path.section == 0 {
+            let test = path.row == 1
+            content.text = test ? "Test server" : "OpenStreetMap"
+            content.image = UIImage(systemName: test ? "hammer" : "globe")
+            cell.accessoryType = settings.isDevServer == test ? .checkmark : .none
+        } else if signedIn && path.row == 0 {
+            content.image = UIImage(systemName: "person.crop.circle")
+            content.text = user?.display_name ?? settings.userName ?? "Signed in"
+            if let user { content.secondaryText = "User #\(user.id) · Joined \(user.account_created.prefix(10))" }
+            cell.selectionStyle = .none
+        } else if path.row == 2 {
+            content.text = "Sign out"
+            content.textProperties.color = .systemRed
         } else {
-            toolbarItems = [flexibleSpace, signOutButton, flexibleSpace, checkButton, flexibleSpace]
+            content.text = signedIn ? "Refresh account" : "Sign in"
+            content.textProperties.color = .systemBlue
+            if busy {
+                let spinner = UIActivityIndicatorView(style: .medium)
+                spinner.startAnimating()
+                cell.accessoryView = spinner
+            }
         }
-    }
-    
-    func setWarningLabel() {
-        let text = """
-        OsmoTagger uses OAuth 2.0 authentication, and does not have access to a login and password for authorization on the server openstreetmap.org.
-        """
-        topLabel.text = text
-        topLabel.textAlignment = .center
-        topLabel.numberOfLines = 0
-        topLabel.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(topLabel)
-        
-        let guide = view.safeAreaLayoutGuide
-    
-        NSLayoutConstraint.activate([
-            topLabel.topAnchor.constraint(equalTo: guide.topAnchor),
-            topLabel.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 30),
-            topLabel.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -30),
-//            topLabel.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -30),
-        ])
-    }
-    
-    func setServerTogle() {
-        toggle.isOn = AppSettings.settings.isDevServer
-        toggle.addTarget(self, action: #selector(isSwitched), for: .valueChanged)
-        view.addSubview(toggle)
-        toggle.translatesAutoresizingMaskIntoConstraints = false
-        
-        let leftLable = UILabel()
-        leftLable.text = "Production server"
-        leftLable.textAlignment = .right
-        view.addSubview(leftLable)
-        leftLable.translatesAutoresizingMaskIntoConstraints = false
-        
-        let rightLable = UILabel()
-        rightLable.text = "Developer server"
-        rightLable.textAlignment = .left
-        view.addSubview(rightLable)
-        rightLable.translatesAutoresizingMaskIntoConstraints = false
-        
-        NSLayoutConstraint.activate([toggle.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-                                     toggle.topAnchor.constraint(equalTo: topLabel.bottomAnchor, constant: 25),
-                                     rightLable.centerYAnchor.constraint(equalTo: toggle.centerYAnchor),
-                                     rightLable.leadingAnchor.constraint(equalTo: toggle.trailingAnchor, constant: 5),
-                                     leftLable.centerYAnchor.constraint(equalTo: toggle.centerYAnchor),
-                                     leftLable.trailingAnchor.constraint(equalTo: toggle.leadingAnchor, constant: -5)])
-    }
-    
-    func setAuthResult() {
-        view.addSubview(authResult)
-        NSLayoutConstraint.activate([
-            authResult.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            authResult.topAnchor.constraint(equalTo: toggle.bottomAnchor, constant: 25),
-            authResult.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 25),
-            authResult.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -25),
-        ])
-    }
-    
-    func setUserInfoView(user: OSMUserInfo) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            self.userView.removeFromSuperview()
-            self.userView.idLabel.text = "User id: \(String(user.user.id))"
-            self.userView.nickLabel.text = "User name: \(user.user.display_name)"
-            self.userView.timeLabel.text = "Account created: \(user.user.account_created)"
-            self.userView.translatesAutoresizingMaskIntoConstraints = false
-            self.view.addSubview(self.userView)
-            NSLayoutConstraint.activate([
-                self.userView.topAnchor.constraint(equalTo: self.authResult.bottomAnchor, constant: 25),
-                self.userView.centerXAnchor.constraint(equalTo: self.view.centerXAnchor),
-                self.userView.leadingAnchor.constraint(equalTo: self.authResult.leadingAnchor),
-            ])
-        }
-    }
-    
-    //  Tap on switch
-    @objc func isSwitched(sender: UISwitch) {
-        AppSettings.settings.isDevServer = sender.isOn
-        authResult.update()
-        updateToolBar()
-        userView.removeFromSuperview()
+        cell.contentConfiguration = content
+        return cell
     }
 
-    @objc func tapAuthButton() {
-        let indicator = showIndicator()
-        Task {
+    func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
+        tableView.deselectRow(at: path, animated: true)
+        guard !busy else { return }
+        if path.section == 0 {
+            let test = path.row == 1
+            guard test != settings.isDevServer else { return }
+            guard settings.drafts.changes.isEmpty, settings.drafts.readError == nil, !OsmClient.client.isSigningIn else {
+                showAction(message: "Finish signing in and resolve pending changes before switching servers.", addAlerts: [])
+                return
+            }
+            settings.isDevServer = test
+            user = nil
+            reloadAccount()
+        } else if path.row == 2 {
             do {
-                try await OsmClient.client.checkAuth()
-                DispatchQueue.main.async { [weak self] in
-                    guard let self = self else { return }
-                    self.authResult.update()
-                    self.updateToolBar()
+                try settings.setToken(nil)
+                reloadAccount()
+            } catch {
+                showAction(message: error.localizedDescription, addAlerts: [])
+            }
+        } else if !signedIn || path.row == 1 {
+            busy = true
+            tableView.reloadData()
+            Task {
+                defer {
+                    busy = false
+                    reloadAccount()
                 }
-                Alert.showAlert("Authentication successful", isBad: false)
-                let userInfo = try await OsmClient.client.getUserInfo()
-                setUserInfoView(user: userInfo)
-            } catch {
-                let message = error as? String ?? "Error while auth"
-                Alert.showAlert(message)
+                do {
+                    try await OsmClient.client.checkAuth()
+                    user = try await OsmClient.client.getUserInfo().user
+                } catch {
+                    if view.window != nil { showAction(message: error.localizedDescription, addAlerts: []) }
+                }
             }
-            self.removeIndicator(indicator: indicator)
         }
     }
-    
-    @objc func tapCheckButton() {
-        Task {
-            let indicator = showIndicator()
-            do {
-                let userInfo = try await OsmClient.client.getUserInfo()
-                setUserInfoView(user: userInfo)
-            } catch {
-                let message = error as? String ?? "Error check user info"
-                Alert.showAlert(message)
-            }
-            removeIndicator(indicator: indicator)
-        }
-    }
-    
-    @objc func tapSignout() {
-        AppSettings.settings.token = nil
-        authResult.update()
-        userView.removeFromSuperview()
-        updateToolBar()
-        Alert.showAlert("You have logged out")
-    }
-    
-    func setTitleView() {
-        let titleView = SettingsTitleView()
-        titleView.icon.image = UIImage(systemName: "person.crop.circle")
-        titleView.label.text = "Authorization"
-        titleView.addConstraints([
-            titleView.heightAnchor.constraint(equalToConstant: 30),
-        ])
-        navigationItem.titleView = titleView
-    }
-}
-
-extension AuthViewController: UIGestureRecognizerDelegate {
-    func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { return true }
 }

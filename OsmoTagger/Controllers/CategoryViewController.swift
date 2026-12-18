@@ -1,29 +1,16 @@
-//
-//  CategoryViewController.swift
-//  OSM editor
-//
-//  Created by Arkadiy on 19.03.2023.
-//
-
 import UIKit
 
-//  The navigation controller for the preset catalog. It is used repeatedly with different names of categories and groups.
-class CategoryViewController: SheetViewController {
-    let searchController = UISearchController(searchResultsController: nil)
-    var isSearching = false
-    
-    var categoryName: String?
-    var groupName: String?
-    //  Variable for highlighting the active preset.
-    var activePreset: ItemPath?
-    let elementType: OSMObjectType
-    
-    var tableView = UITableView()
-    var cellId = "cell"
-    var tableViewBottomConstraint = NSLayoutConstraint()
-    var tableData: [CategoryTableData] = []
-    var filteredTableData: [CategoryTableData] = []
-    
+final class CategoryViewController: SheetViewController, UITableViewDelegate, UITableViewDataSource, UISearchResultsUpdating {
+    private let search = UISearchController(searchResultsController: nil)
+    private let categoryName: String?
+    private let groupName: String?
+    private let activePreset: ItemPath?
+    private let elementType: OSMObjectType
+    private let tableView = UITableView(frame: .zero, style: .insetGrouped)
+    private var entries: [CategoryTableData] = []
+    private var results: [CategoryTableData]?
+    private var rows: [CategoryTableData] { results ?? entries }
+
     init(categoryName: String?, groupName: String?, lastPreset: ItemPath?, elementType: OSMObjectType) {
         self.categoryName = categoryName
         self.groupName = groupName
@@ -31,312 +18,118 @@ class CategoryViewController: SheetViewController {
         self.elementType = elementType
         super.init()
     }
-    
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-    
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        
-        setSearchController()
-        
-        // Set title
-        if groupName != nil {
-            title = groupName
-        } else {
-            title = categoryName
-        }
-        
-        // Displays an icon of the object type.
-        setIconType()
-        
-        fillData()
-        setTableView()
-    }
-    
-    override func viewWillAppear(_: Bool) {
-        // Notifications about calling and hiding the keyboard.
-        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillShow), name: UIResponder.keyboardWillShowNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillHide), name: UIResponder.keyboardWillHideNotification, object: nil)
-    }
-    
-    override func viewDidDisappear(_: Bool) {
-        NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillShowNotification, object: nil)
-        NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillHideNotification, object: nil)
-    }
-    
-    //  Displays an icon of the object type.
-    func setIconType() {
-        let iconType = UIImageView()
-        var iconName = ""
-        switch elementType {
-        case .node:
-            iconName = "osm_element_node"
-        case .way:
-            iconName = "osm_element_way"
-        case .closedway:
-            iconName = "osm_element_closedway"
-        case .multipolygon:
-            iconName = "osm_element_multipolygon"
-        }
-        iconType.image = UIImage(named: iconName)
-        let iconTypeForBar = UIBarButtonItem(customView: iconType)
-        rightButtons = [iconTypeForBar]
-    }
-        
-    func setSearchController() {
-        navigationItem.searchController = searchController
-        searchController.delegate = self
-        searchController.searchBar.delegate = self
-    }
-    
-    @objc func tapDoneButton() {
-        navigationController?.dismiss(animated: true, completion: nil)
-    }
-    
-    func setTableView() {
-        tableView.rowHeight = UITableView.automaticDimension
-        tableView.rowHeight = 50
+        title = groupName ?? categoryName ?? "Presets"
+        navigationItem.backButtonDisplayMode = .minimal
+        search.searchResultsUpdater = self
+        search.obscuresBackgroundDuringPresentation = false
+        search.searchBar.placeholder = "Search all presets"
+        navigationItem.searchController = search
+        navigationItem.hidesSearchBarWhenScrolling = false
+        definesPresentationContext = true
+        setupList(tableView)
         tableView.delegate = self
         tableView.dataSource = self
-        tableView.register(CategoryCell.self, forCellReuseIdentifier: cellId)
-        tableViewBottomConstraint = NSLayoutConstraint(item: tableView, attribute: .bottom, relatedBy: .equal, toItem: view.safeAreaLayoutGuide, attribute: .bottom, multiplier: 1, constant: 0)
-        view.addSubview(tableView)
-        tableView.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            tableView.topAnchor.constraint(equalTo: view.topAnchor),
-            tableViewBottomConstraint,
-        ])
+        tableView.register(CategoryCell.self, forCellReuseIdentifier: "entry")
+        NotificationCenter.default.addObserver(self, selector: #selector(reload), name: .presetsLoaded, object: nil)
+        reload()
     }
-    
-    //  The method determines which tags the preset stores, which are the main ones for the preset.
-    func getItemTags(item: Item?) -> [String: String] {
+
+    private func entry(_ item: Item) -> CategoryTableData {
         var tags: [String: String] = [:]
-        guard let item = item else { return tags }
-        for i in item.elements.indices {
-            let elem = item.elements[i]
-            switch elem {
-            case let .key(key, value):
-                tags[key] = value
-            case let .combo(key, _, defaultValue):
-                if let value = defaultValue {
-                    tags[key] = value
-                } else {
-                    continue
-                }
-            default:
-                continue
+        for element in item.elements {
+            switch element {
+            case let .key(key, value), let .combo(key, _, .some(value)): tags[key] = value
+            default: break
             }
         }
-        return tags
+        return CategoryTableData(type: .item(tags: tags), icon: item.icon, text: item.name, path: item.path)
     }
-    
-    func fillData() {
-        if categoryName == nil && groupName == nil {
-//          Open the first controller and load the list of categories
+
+    @objc private func reload() {
+        let categories = AppSettings.settings.categories
+        entries = []
+        if let categoryName, let category = categories.first(where: { $0.name == categoryName }) {
+            if let groupName {
+                let items = category.group.first { $0.name == groupName }?.item ?? []
+                entries = items.filter { $0.type.contains(elementType) }.map(entry)
+            } else {
+                for group in category.group where group.item.contains(where: { $0.type.contains(elementType) }) {
+                    entries.append(CategoryTableData(type: .group, icon: group.icon, text: group.name))
+                }
+                entries += category.item.filter { $0.type.contains(elementType) }.map(entry)
+            }
+        } else {
+            entries = categories.map { CategoryTableData(type: .category, icon: $0.icon, text: $0.name) }
+        }
+        updateSearchResults(for: search)
+    }
+
+    func updateSearchResults(for searchController: UISearchController) {
+        let query = (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if query.isEmpty {
+            results = nil
+        } else {
+            var matches: [CategoryTableData] = []
             for category in AppSettings.settings.categories {
-                let data = CategoryTableData(type: .category, icon: category.icon, text: category.name)
-                tableData.append(data)
-            }
-        } else if categoryName != nil && groupName == nil {
-//          go to the category, display groups and presets
-            for category in AppSettings.settings.categories where category.name == categoryName {
-                let groups = category.group
-                let items = category.item
-                for group in groups {
-                    let data = CategoryTableData(type: .group, icon: group.icon, text: group.name)
-                    tableData.append(data)
-                }
-                for item in items where item.type.contains(elementType) {
-                    var data = CategoryTableData(type: .item(tags: getItemTags(item: item)), icon: item.icon, text: item.name)
-                    if let categoryName = categoryName {
-                        let path = ItemPath(category: categoryName, group: nil, item: item.name)
-                        data.path = path
-                    }
-                    tableData.append(data)
-                }
-            }
-        } else {
-            for category in AppSettings.settings.categories where category.name == categoryName {
-                for group in category.group where group.name == groupName {
-                    for item in group.item where item.type.contains(elementType) {
-                        var data = CategoryTableData(type: .item(tags: getItemTags(item: item)), icon: item.icon, text: item.name)
-                        if let categoryName = categoryName {
-                            let path = ItemPath(category: categoryName, group: group.name, item: item.name)
-                            data.path = path
-                        }
-                        tableData.append(data)
+                func append(_ items: [Item]) {
+                    for item in items where item.type.contains(elementType) && item.name.localizedStandardContains(query) {
+                        matches.append(entry(item))
                     }
                 }
+                append(category.item)
+                for group in category.group { append(group.item) }
             }
+            results = matches
         }
-    }
-    
-    //  Updating the view when the keyboard appears.
-    @objc func keyboardWillShow(notification: NSNotification) {
-        guard let keyboardSize = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
-        if keyboardSize.height > 0 {
-            tableViewBottomConstraint.constant = -keyboardSize.height + view.safeAreaInsets.bottom
-        }
-    }
-    
-    //  Updating the view when hiding the keyboard.
-    @objc func keyboardWillHide(notification _: NSNotification) {
-        tableViewBottomConstraint.constant = 0
-    }
-}
-
-// MARK: UITableViewDelegate
-
-extension CategoryViewController: UITableViewDelegate, UITableViewDataSource {
-    func tableView(_: UITableView, numberOfRowsInSection _: Int) -> Int {
-        if isSearching {
-            return filteredTableData.count
+        if rows.isEmpty {
+            let message = UILabel()
+            message.textAlignment = .center
+            message.textColor = .secondaryLabel
+            message.font = .preferredFont(forTextStyle: .body)
+            message.adjustsFontForContentSizeCategory = true
+            message.numberOfLines = 0
+            if AppSettings.settings.presetLoadingFailed {
+                message.text = "Could not load presets.\nUse Add tag in the editor."
+            } else {
+                message.text = AppSettings.settings.categories.isEmpty ? "Loading presets…" : "No matching presets"
+            }
+            tableView.backgroundView = message
         } else {
-            return tableData.count
+            tableView.backgroundView = nil
         }
+        tableView.reloadData()
     }
-    
+
+    func tableView(_: UITableView, numberOfRowsInSection _: Int) -> Int { rows.count }
+
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard let cell = tableView.dequeueReusableCell(withIdentifier: cellId, for: indexPath) as? CategoryCell else {
-            let cellFail = tableView.dequeueReusableCell(withIdentifier: cellId, for: indexPath)
-            cellFail.textLabel?.text = "Point data loading error"
-            return cellFail
-        }
-        let data: CategoryTableData
-        if isSearching {
-            data = filteredTableData[indexPath.row]
-        } else {
-            data = tableData[indexPath.row]
-        }
-        if let icon = data.icon {
-            cell.icon.icon.image = UIImage(named: icon)
-            cell.icon.isHidden = false
-        } else {
-            cell.icon.isHidden = true
-        }
-        if isSearching {
-            cell.bigLabel.isHidden = true
-            cell.smallLabel.text = data.text
-            cell.smallLabel.isHidden = false
-            if let path = data.path {
-                var pathText = path.category
-                if let group = path.group {
-                    pathText += " > " + group
-                }
-                cell.pathLabel.text = pathText
-                cell.pathLabel.isHidden = false
-            } else {
-                cell.pathLabel.text = nil
-                cell.pathLabel.isHidden = true
-            }
-        } else {
-            cell.smallLabel.text = nil
-            cell.smallLabel.isHidden = true
-            cell.pathLabel.text = nil
-            cell.pathLabel.isHidden = true
-            cell.bigLabel.text = data.text
-            cell.bigLabel.isHidden = false
-        }
-        cell.bigLabel.text = data.text
-        cell.type = data.type
-        switch data.type {
-        case let .item(tags):
-            // Highlighting of the active preset.
-            if activePreset == data.path {
-                cell.accessoryType = .checkmark
-            } else if tags.count == 0 {
-                cell.accessoryType = .disclosureIndicator
-            } else {
-                cell.accessoryType = .none
-            }
-        default:
-            cell.accessoryType = .disclosureIndicator
-        }
+        let cell = tableView.dequeueReusableCell(withIdentifier: "entry", for: indexPath) as! CategoryCell
+        cell.configure(rows[indexPath.row], showPath: results != nil, active: activePreset)
         return cell
     }
-    
-    //  Depending on what the cell stores - a category, a group, or a preset, a tap on it is processed.
-    func tableView(_: UITableView, didSelectRowAt indexPath: IndexPath) {
-        guard let navController = navigationController as? CategoryNavigationController else { return }
-        let data: CategoryTableData
-        if isSearching {
-            data = filteredTableData[indexPath.row]
-        } else {
-            data = tableData[indexPath.row]
-        }
+
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        guard let nav = navigationController as? CategoryNavigationController else { return }
+        let data = rows[indexPath.row]
         switch data.type {
-        case .category:
-            let vc = CategoryViewController(categoryName: data.text, groupName: nil, lastPreset: activePreset, elementType: elementType)
-            navigationController?.pushViewController(vc, animated: true)
-        case .group:
-            guard let categoryName = categoryName else { return }
-            let vc = CategoryViewController(categoryName: categoryName, groupName: data.text, lastPreset: activePreset, elementType: elementType)
-            navigationController?.pushViewController(vc, animated: true)
-        case let .item(tags):
-            if tags.count > 0 {
-                for (key, value) in tags {
-                    navController.objectProperties[key] = value
-                }
-                navigationController?.dismiss(animated: true, completion: nil)
+        case .category, .group:
+            let next = CategoryViewController(categoryName: categoryName ?? data.text,
+                                              groupName: categoryName == nil ? nil : data.text,
+                                              lastPreset: activePreset, elementType: elementType)
+            nav.pushViewController(next, animated: true)
+        case .item(let tags):
+            if !tags.isEmpty {
+                nav.objectProperties.merge(tags) { _, value in value }
+                nav.dismiss(animated: true)
+            } else if let path = data.path, let item = PresetClient().getItemFromPath(path: path) {
+                nav.pushViewController(ItemTagsViewController(item: item), animated: true)
             } else {
-                guard let path = data.path,
-                      let item = PresetClient().getItemFromPath(path: path)
-                else {
-                    showAction(message: "Coudn't find item in presets: \(data.path?.item ?? "string"), \(searchController.searchBar.text ?? "")", addAlerts: [])
-                    return
-                }
-                let vc = ItemTagsViewController(item: item)
-                navigationController?.pushViewController(vc, animated: true)
+                showAction(message: "This preset is unavailable.", addAlerts: [])
             }
         }
-    }
-}
-
-// MARK: UISearchBarDelegate
-
-extension CategoryViewController: UISearchBarDelegate {
-    func searchBar(_: UISearchBar, textDidChange searchText: String) {
-        filteredTableData = []
-        let searchText = searchText.lowercased()
-        if searchText == "" {
-            isSearching = false
-        } else {
-            isSearching = true
-        }
-        for category in AppSettings.settings.categories {
-            for group in category.group {
-                for item in group.item where item.type.contains(elementType) {
-                    if item.name.lowercased().contains(searchText) {
-                        guard let path = item.path else { continue }
-                        let data = CategoryTableData(type: .item(tags: getItemTags(item: item)), icon: item.icon, text: item.name, path: path)
-                        filteredTableData.append(data)
-                    }
-                }
-            }
-            for item in category.item where item.type.contains(elementType) {
-                if item.name.lowercased().contains(searchText) {
-                    guard let path = item.path else { continue }
-                    let data = CategoryTableData(type: .item(tags: getItemTags(item: item)), icon: item.icon, text: item.name, path: path)
-                    filteredTableData.append(data)
-                }
-            }
-        }
-        tableView.reloadData()
-    }
-}
-
-// MARK: UISearchControllerDelegate
-
-extension CategoryViewController: UISearchControllerDelegate {
-    func didDismissSearchController(_: UISearchController) {
-        isSearching = false
-        tableView.reloadData()
-        filteredTableData = []
     }
 }

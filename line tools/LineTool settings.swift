@@ -10,13 +10,5 @@ import Foundation
 class AppSettings: NSObject {
     static let settings = AppSettings()
     
-    var inputObjects: [Int: Any] = [:]
-    
-//    MARK: PRESETS
-
-    var chunks: [String: [ItemElements]] = [:]
-    
-    var categories: [Category] = []
-    
-    var itemPathes: [[String: String]: ItemPath] = [:]
+    var catalog: PresetCatalog?
 }

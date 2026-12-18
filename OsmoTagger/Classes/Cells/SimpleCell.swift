@@ -17,7 +17,9 @@ class SimpleCell: UITableViewCell {
 
     var label: UILabel = {
         let label = UILabel()
-        label.textAlignment = .left
+        label.textAlignment = .natural
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
         label.baselineAdjustment = .alignCenters
         label.numberOfLines = 0
         label.lineBreakMode = .byWordWrapping
@@ -34,7 +36,7 @@ class SimpleCell: UITableViewCell {
             icon.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 4),
             label.topAnchor.constraint(equalTo: contentView.topAnchor),
-            label.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -50),
+            label.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -10),
             label.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             label.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
         ])
@@ -70,6 +72,7 @@ class SimpleCell: UITableViewCell {
     }
     
     override func prepareForReuse() {
+        super.prepareForReuse()
         icon.icon.image = nil
         icon.backView.backgroundColor = .white
         label.text = nil

@@ -1,257 +1,210 @@
-//
-//  MapClient.swift
-//  OSM editor
-//
-//  Created by Arkadiy on 23.02.2023.
-//
-
 import GLMap
 import GLMapCore
+import GLMapSwift
 import UIKit
-import XMLCoder
 
-// Class for work with mapView. Later it is necessary to transfer all map objects to it
-class MapClient {
-    weak var delegate: MapClientProtocol?
-            
-    let fileManager = FileManager.default
-    
-    // All vector objects on the map are added to the array, to search for objects under the tap
-    var tapObjects = GLMapVectorObjectArray()
-        
-    // Drawble objects and styles to display data on MapView
-    // Layer with original OSM map data
-    let sourceDrawble = GLMapVectorLayer(drawOrder: 0)
-    //  Displays objects that have been modified but not sent to the server (green).
-    let savedDrawable = GLMapVectorLayer(drawOrder: 1)
-    //  Highlights objects that fell under the tap, if there was not one object under the tap, but several.
-    let tappedDrawble = GLMapVectorLayer(drawOrder: 3)
-    
-    // Latest options bbox loading raw map data
-    var lastCenter: GLMapGeoPoint?
-    // This is the default bbox size for loading OSM raw data. In case of receiving a response from the server "400" - too many objects in the bbox (may occur in regions with a high density of objects) is reduced by 25%
-    var defaultBboxSize = 0.0045
-     
-    init() {
-        Log("--------------")
-        let date = Date()
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "dd-MM-YYYY HH:mm:ss"
-        let dateStr = dateFormatter.string(from: date)
-        Log("App start at \(dateStr)")
-        Log("Is dev server active = \(AppSettings.settings.isDevServer)")
-        setAppSettingsClouser()
-        // In the background, we start parsing the file with Josm presets.
-        loadPresets()
+struct MapArea {
+    let west, south, east, north: Double
+
+    init(center: GLMapGeoPoint) {
+        let radius = 0.0045
+        west = max(-180, center.lon - radius)
+        east = min(180, center.lon + radius)
+        south = max(-90, center.lat - radius)
+        north = min(90, center.lat + radius)
     }
-    
-    func loadPresets() {
-        DispatchQueue.global(qos: .default).async {
-            Parser().fillPresetElements()
-            let presetCount = AppSettings.settings.itemPathes.count
-            Log("\(presetCount) presets found")
-            Parser().fillChunks()
-            let chunkCount = AppSettings.settings.chunks.count
-            Log("\(chunkCount) chunks found")
-        }
+
+    func contains(_ point: GLMapGeoPoint) -> Bool {
+        (west ... east).contains(point.lon) && (south ... north).contains(point.lat)
     }
-    
-    func setAppSettingsClouser() {
-        // Every time AppSettings.settings.savedObjects is changed (this is the variable in which the modified or created objects are stored), a closure is called. In this case, when a short circuit is triggered, we update the illumination of saved and created objects.
-        AppSettings.settings.showSavedObjectClosure = { [weak self] in
-            guard let self = self else { return }
-            self.showSavedObjects()
-        }
+
+    func outline() -> GLMapVectorObject? {
+        let builder = GeometryBuilder()
+        let start = GLMapPoint(lat: north, lon: west)
+        builder.addLine([start, GLMapPoint(lat: north, lon: east), GLMapPoint(lat: south, lon: east),
+                         GLMapPoint(lat: south, lon: west), start])
+        let line = builder.build()
+        line?.setValue("map", forKey: "bbox")
+        return line
     }
-    
-    func checkMapcenter(center: GLMapGeoPoint) -> Bool {
-        guard let lastCenter = lastCenter else {
-            return false
-        }
-        let longMin = lastCenter.lon - defaultBboxSize
-        let longMax = lastCenter.lon + defaultBboxSize
-        let latMin = lastCenter.lat - defaultBboxSize
-        let latMax = lastCenter.lat + defaultBboxSize
-        return !(center.lon < longMin || center.lon > longMax || center.lat < latMin || center.lat > latMax)
-    }
-    
-    // Loading the source data of the map in the bbox
-    func getSourceBbox(mapCenter: GLMapGeoPoint) async throws {
-        // Run indicator animation in MapViewController
-        delegate?.startDownload()
-        // Setting a maximum bbox size to prevent getting a 400 error from the server
-        let latitudeDisplayMin = mapCenter.lat - defaultBboxSize
-        let latitudeDisplayMax = mapCenter.lat + defaultBboxSize
-        let longitudeDisplayMin = mapCenter.lon - defaultBboxSize
-        let longitudeDisplayMax = mapCenter.lon + defaultBboxSize
-        // Get data from server
-        let data = try await OsmClient.client.downloadOSMData(longitudeDisplayMin: longitudeDisplayMin, latitudeDisplayMin: latitudeDisplayMin, longitudeDisplayMax: longitudeDisplayMax, latitudeDisplayMax: latitudeDisplayMax)
-        try parseData(data: data, latitudeDisplayMin: latitudeDisplayMin, latitudeDisplayMax: latitudeDisplayMax, longitudeDisplayMin: longitudeDisplayMin, longitudeDisplayMax: longitudeDisplayMax)
-        lastCenter = mapCenter
-    }
-    
-    func parseData(data: Data, latitudeDisplayMin: Double? = nil, latitudeDisplayMax: Double? = nil, longitudeDisplayMin: Double? = nil, longitudeDisplayMax: Double? = nil) throws {
-        try showGeoJson(data: data, latitudeDisplayMin: latitudeDisplayMin, latitudeDisplayMax: latitudeDisplayMax, longitudeDisplayMin: longitudeDisplayMin, longitudeDisplayMax: longitudeDisplayMax)
-        getNodesFromXML(data: data)
-    }
-    
-    private func showGeoJson(data: Data, latitudeDisplayMin: Double?, latitudeDisplayMax: Double?, longitudeDisplayMin: Double?, longitudeDisplayMax: Double?) throws {
-        let xmlFileName = ProcessInfo().globallyUniqueString
-        let xmlFileURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(xmlFileName + ".osm")
-        let jsonFileName = ProcessInfo().globallyUniqueString
-        let jsonFileURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(jsonFileName + ".geojson")
-        
-        defer {
-            if fileManager.fileExists(atPath: xmlFileURL.path) {
-                try? fileManager.removeItem(at: xmlFileURL)
-            }
-            if fileManager.fileExists(atPath: jsonFileURL.path) {
-                try? fileManager.removeItem(at: jsonFileURL)
-            }
-        }
-        // Convert OSM xml to geoJSON
-        try data.write(to: xmlFileURL)
-        if let error = osmium_convert(xmlFileURL.path, jsonFileURL.path) {
-            throw "Error osmium convert: \(error). Try move map center and load data again."
-        }
-        
-        let dataGeojson = try Data(contentsOf: jsonFileURL)
-        
-        // Make vector objects from geoJSON
-        let newObjects = try GLMapVectorObject.createVectorObjects(fromGeoJSONData: dataGeojson)
-        // add a border around the loaded data
-        if !AppSettings.settings.sourceFrameisHidden,
-           let latitudeDisplayMin,
-           let latitudeDisplayMax,
-           let longitudeDisplayMin,
-           let longitudeDisplayMax
-        {
-            let points = GLMapPointArray()
-            let pt1 = GLMapPoint(lat: latitudeDisplayMax, lon: longitudeDisplayMin)
-            points.add(pt1)
-            let pt2 = GLMapPoint(lat: latitudeDisplayMax, lon: longitudeDisplayMax)
-            points.add(pt2)
-            let pt3 = GLMapPoint(lat: latitudeDisplayMin, lon: longitudeDisplayMax)
-            points.add(pt3)
-            let pt4 = GLMapPoint(lat: latitudeDisplayMin, lon: longitudeDisplayMin)
-            points.add(pt4)
-            points.add(pt1)
-            let line = GLMapVectorLine(line: points)
-            line.setValue("map", forKey: "bbox")
-            newObjects.add(line)
-        }
-        // Add new objects to array for tap
-        tapObjects = newObjects
-        for (_, object) in AppSettings.settings.savedObjects {
-            tapObjects.add(object.vector)
-        }
-        // Add layer on MapViewController
-        delegate?.removeDrawble(layer: sourceDrawble)
-        sourceDrawble.setVectorObjects(newObjects, with: MapStyles.sourceStyle, completion: nil)
-        delegate?.addDrawble(layer: sourceDrawble)
-    }
-    
-    //  In the background, we start indexing the downloaded data and saving them with the dictionary appSettings.settings.inputObjects for quick access to the object by its id.
-    private func getNodesFromXML(data: Data) {
+}
+
+// Build the XML index and geometry off the UI thread, then publish both together.
+struct MapData {
+    let objects: [OSMObjectID: Any]
+    let vectors: GLMapVectorObjectArray
+
+    static func parse(_ data: Data) async throws -> MapData {
         let parser = XMLParser(data: data)
-        let parserDelegate = OSMXmlParser()
-        parser.delegate = parserDelegate
-        parser.parse()
-        AppSettings.settings.inputObjects = parserDelegate.objects
+        let index = OSMXmlParser()
+        parser.delegate = index
+        guard parser.parse() else { throw parser.parserError ?? OSMError("Invalid map data.") }
+        try Task.checkCancellation()
+
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let xml = base.appendingPathExtension("osm")
+        let json = base.appendingPathExtension("geojson")
+        defer {
+            try? FileManager.default.removeItem(at: xml)
+            try? FileManager.default.removeItem(at: json)
+        }
+        try data.write(to: xml)
+        if let message = osmium_convert(xml.path, json.path) {
+            throw OSMError("Could not read the downloaded area. \(message)")
+        }
+        let vectors = try GLMapVectorObject.createVectorObjects(fromGeoJSONData: Data(contentsOf: json))
+        return MapData(objects: index.objects, vectors: vectors)
+    }
+
+    func object(for id: OSMObjectID, vector: GLMapVectorObject) -> OSMAnyObject? {
+        switch objects[id] {
+        case let node as Node:
+            return OSMAnyObject(type: .node, id: node.id, version: node.version, changeset: node.changeset,
+                                lat: node.lat, lon: node.lon, tag: node.tag, nd: [], nodes: [:], members: [], vector: vector)
+        case let way as Way:
+            guard let first = way.nd.first else { return nil }
+            var nodes: [Int: Node] = [:]
+            for ref in way.nd {
+                nodes[ref.ref] = objects[OSMObjectID(kind: .node, number: ref.ref)] as? Node
+            }
+            return OSMAnyObject(type: first.ref == way.nd.last?.ref ? .closedway : .way, id: way.id,
+                                version: way.version, changeset: way.changeset, lat: nil, lon: nil, tag: way.tag,
+                                nd: way.nd, nodes: nodes, members: [], vector: vector)
+        case let relation as Relation:
+            return OSMAnyObject(type: .multipolygon, id: relation.id, version: relation.version,
+                                changeset: relation.changeset, lat: nil, lon: nil, tag: relation.tag,
+                                nd: [], nodes: [:], members: relation.member, vector: vector)
+        default:
+            return nil
+        }
+    }
+}
+
+@MainActor
+final class MapClient {
+    weak var delegate: MapClientProtocol?
+    private let settings = AppSettings.settings
+    private var source: MapData?
+    private var savedVectors = GLMapVectorObjectArray()
+    private let sourceLayer = GLMapVectorLayer(drawOrder: 0)
+    private let savedLayer = GLMapVectorLayer(drawOrder: 1)
+    private let boundaryLayer = GLMapVectorLayer(drawOrder: 2)
+    let tappedLayer = GLMapVectorLayer(drawOrder: 3)
+    private(set) var area: MapArea?
+    private var activeDownload: UUID?
+
+    init() {
+        Log("App started \(Date().formatted()). Test server: \(settings.isDevServer)")
+        settings.frameVisibilityChanged = { [weak self] in self?.updateBoundary() }
+        Task {
+            do {
+                let catalog = try await Task.detached(priority: .userInitiated) {
+                    try PresetCatalog.bundled()
+                }.value
+                settings.catalog = catalog
+                Log("\(catalog.items.count) presets, \(catalog.chunks.count) chunks")
+            } catch {
+                settings.presetLoadingFailed = true
+                Log("Could not load presets. \(error.localizedDescription)")
+            }
+            NotificationCenter.default.post(name: .presetsLoaded, object: nil)
+        }
+    }
+
+    func clearSource() {
+        activeDownload = nil
+        source = nil
+        area = nil
+        delegate?.removeDrawble(layer: sourceLayer)
+        delegate?.removeDrawble(layer: boundaryLayer)
+        delegate?.removeDrawble(layer: tappedLayer)
         delegate?.endDownload()
     }
-    
-    //  Get objects after tap
-    func openObject(touchCoordinate: GLMapPoint, tmp: GLMapPoint) -> [OSMAnyObject] {
-        var tappedVectorObjects: [GLMapVectorObject] = []
-        var uniqTappedObjects: [GLMapVectorObject] = []
-        var uniqTappedObjectsIDs: [Int] = []
+
+    func download(around center: GLMapGeoPoint) async throws {
+        let requestID = UUID()
+        activeDownload = requestID
+        delegate?.startDownload()
+        defer {
+            if activeDownload == requestID {
+                activeDownload = nil
+                delegate?.endDownload()
+            }
+        }
+        let bounds = MapArea(center: center)
+        let data = try await OsmClient.client.downloadOSMData(longitudeDisplayMin: bounds.west, latitudeDisplayMin: bounds.south,
+                                                             longitudeDisplayMax: bounds.east, latitudeDisplayMax: bounds.north)
+        try Task.checkCancellation()
+        let result = try await MapData.parse(data)
+        try Task.checkCancellation()
+        guard activeDownload == requestID else { return }
+        install(result, area: bounds)
+    }
+
+    private func install(_ result: MapData, area bounds: MapArea) {
+        source = result
+        area = bounds
+        delegate?.removeDrawble(layer: sourceLayer)
+        sourceLayer.setVectorObjects(result.vectors, with: MapStyles.sourceStyle, completion: nil)
+        delegate?.addDrawble(layer: sourceLayer)
+        updateBoundary()
+    }
+
+    private func updateBoundary() {
+        delegate?.removeDrawble(layer: boundaryLayer)
+        guard !settings.sourceFrameisHidden, let line = area?.outline() else { return }
+        boundaryLayer.setVectorObject(line, with: MapStyles.sourceStyle, completion: nil)
+        delegate?.addDrawble(layer: boundaryLayer)
+    }
+
+    func objects(at position: CGPoint, in state: GLMapViewState) -> [OSMAnyObject] {
+        let touch = state.makeMapPoint(fromDisplay: position)
+        var seen = Set<OSMObjectID>()
         var result: [OSMAnyObject] = []
-        let maxDist = CGFloat(hypot(tmp.x, tmp.y))
-        var nearestPoint = GLMapPoint()
-        guard tapObjects.count > 0 else { return [] }
-        for i in 0 ... tapObjects.count - 1 {
-            let object = tapObjects[i]
-            if object.findNearestPoint(&nearestPoint, to: touchCoordinate, maxDistance: maxDist) {
-                let type = object.getType()
-                switch type {
-                case .simple:
-                    tappedVectorObjects.append(object)
-                case let .polygon(line):
-                    if line.findNearestPoint(&nearestPoint, to: touchCoordinate, maxDistance: maxDist) {
-                        tappedVectorObjects.append(object)
-                    }
-                case .unknown:
-                    continue
+        for vectors in [savedVectors, source?.vectors].compactMap({ $0 }) {
+            for index in 0 ..< vectors.count {
+                let vector = vectors[index]
+                var nearest = touch
+                guard state.findNearestPoint(&nearest, nearObject: vector, maxDistance: 20) else { continue }
+                if let polygon = vector as? GLMapVectorPolygon {
+                    nearest = touch
+                    guard state.findNearestPoint(&nearest, nearObject: polygon.buildOutline(), maxDistance: 20) else { continue }
                 }
-            }
-        }
-        for object in tappedVectorObjects {
-            guard let id = object.getObjectID() else { continue }
-            if uniqTappedObjectsIDs.contains(id) == false {
-                uniqTappedObjectsIDs.append(id)
-                uniqTappedObjects.append(object)
-            }
-        }
-        for vectorObject in uniqTappedObjects {
-            guard let id = vectorObject.getObjectID() else { continue }
-            if let object = AppSettings.settings.savedObjects[id] {
-                result.append(object)
-            } else if let node = AppSettings.settings.inputObjects[id] as? Node {
-                let object = OSMAnyObject(type: .node, id: node.id, version: node.version, changeset: node.changeset, lat: node.lat, lon: node.lon, tag: node.tag, nd: [], nodes: [:], members: [], vector: vectorObject)
-                result.append(object)
-            } else if let way = AppSettings.settings.inputObjects[id] as? Way {
-                var nodes: [Int: Node] = [:]
-                for id in way.nd {
-                    guard let node = AppSettings.settings.inputObjects[id.ref] as? Node else { continue }
-                    nodes[node.id] = node
-                }
-                if way.nd[0].ref == way.nd.last?.ref {
-                    let object = OSMAnyObject(type: .closedway, id: way.id, version: way.version, changeset: way.changeset, lat: nil, lon: nil, tag: way.tag, nd: way.nd, nodes: nodes, members: [], vector: vectorObject)
-                    result.append(object)
-                } else {
-                    let object = OSMAnyObject(type: .way, id: way.id, version: way.version, changeset: way.changeset, lat: nil, lon: nil, tag: way.tag, nd: way.nd, nodes: nodes, members: [], vector: vectorObject)
+                guard let id = vector.objectID, seen.insert(id).inserted else { continue }
+                if let object = source?.object(for: id, vector: vector) ?? settings.drafts.changes[id]?.object {
                     result.append(object)
                 }
-            } else if let relation = AppSettings.settings.inputObjects[id] as? Relation {
-                let object = OSMAnyObject(type: .multipolygon, id: relation.id, version: relation.version, changeset: relation.changeset, lat: nil, lon: nil, tag: relation.tag, nd: [], nodes: [:], members: relation.member, vector: vectorObject)
-                result.append(object)
             }
         }
+        delegate?.removeDrawble(layer: tappedLayer)
         if result.count > 1 {
-            highLightTappedObjects(objects: result)
+            let vectors = GLMapVectorObjectArray()
+            for object in result {
+                if let vector = object.vector { vectors.add(vector) }
+            }
+            tappedLayer.setVectorObjects(vectors, with: MapStyles.tappedStyle, completion: nil)
+            delegate?.addDrawble(layer: tappedLayer)
         }
         return result
     }
-    
-    //  Calls the object selection controller if there are several of them under the tap.
-    func highLightTappedObjects(objects: [OSMAnyObject]) {
-        delegate?.removeDrawble(layer: tappedDrawble)
-        let tappedObjects = GLMapVectorObjectArray()
-        for object in objects {
-            tappedObjects.add(object.vector)
-        }
-        tappedDrawble.setVectorObjects(tappedObjects, with: MapStyles.tappedStyle, completion: nil)
-        delegate?.addDrawble(layer: tappedDrawble)
-    }
-    
-    //  Displays created and modified objects.
+
     func showSavedObjects() {
-        let savedObjects = GLMapVectorObjectArray()
-        for (id, osmObject) in AppSettings.settings.savedObjects {
-            let object = osmObject.vector
-            // The ID is stored as a string in each vector object (feature of how osmium works). To recognize the id of the created object after the tap, assign it a number
-            object.setValue(String(id), forKey: "@id")
-            savedObjects.add(object)
+        // Replace the previous hit-test layer. Never append drafts to the raw map data.
+        let vectors = GLMapVectorObjectArray()
+        for (id, draft) in settings.drafts.changes where !draft.isDeletion {
+            guard let vector = draft.object.vector else { continue }
+            vector.setValue(String(id.number), forKey: "@id")
+            vector.setValue(id.kind.rawValue, forKey: "@type")
+            vectors.add(vector)
         }
-        if savedObjects.count > 0 {
-            for i in 0 ... savedObjects.count - 1 {
-                let object = savedObjects[i]
-                tapObjects.add(object)
-            }
-        }
-        delegate?.removeDrawble(layer: savedDrawable)
-        savedDrawable.setVectorObjects(savedObjects, with: MapStyles.savedStyle, completion: nil)
-        delegate?.addDrawble(layer: savedDrawable)
+        savedVectors = vectors
+        delegate?.removeDrawble(layer: savedLayer)
+        guard vectors.count > 0 else { return }
+        savedLayer.setVectorObjects(vectors, with: MapStyles.savedStyle, completion: nil)
+        delegate?.addDrawble(layer: savedLayer)
     }
+}
+
+extension Notification.Name {
+    static let presetsLoaded = Notification.Name("OsmoTagger.presetsLoaded")
 }

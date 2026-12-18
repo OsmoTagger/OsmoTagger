@@ -9,23 +9,37 @@ import Foundation
 import UIKit
 
 extension UIViewController {
-    //  It is used to quickly get a loading indicator on any controller.
-    func showIndicator() -> UIActivityIndicatorView {
-        let indicator = UIActivityIndicatorView()
-        indicator.color = .red
-        indicator.style = .large
-        view.window?.addSubview(indicator)
-        indicator.startAnimating()
-        indicator.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([indicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-                                     indicator.centerYAnchor.constraint(equalTo: view.centerYAnchor)])
-        return indicator
-    }
-
-    func removeIndicator(indicator: UIActivityIndicatorView) {
-        DispatchQueue.main.async {
-            indicator.removeFromSuperview()
+    func presentTagEditor(key: String?, value: String?, save: @escaping (String, String) -> Void) {
+        let dialog = UIAlertController(title: key ?? "Add tag", message: key == nil ? "Tag keys are case-sensitive." : nil, preferredStyle: .alert)
+        let apply = UIAlertAction(title: "Save", style: .default) { [weak dialog] _ in
+            guard let fields = dialog?.textFields,
+                  let name = key ?? fields.first?.text, let text = fields.last?.text else { return }
+            save(name.trimmingCharacters(in: .whitespacesAndNewlines), text)
         }
+        let validate = { [weak dialog, weak apply] in
+            apply?.isEnabled = dialog?.textFields?.allSatisfy {
+                !($0.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            } == true
+        }
+        func addField(_ placeholder: String, _ text: String?) {
+            dialog.addTextField { field in
+                field.placeholder = placeholder
+                field.accessibilityLabel = placeholder
+                field.autocapitalizationType = .none
+                field.autocorrectionType = .no
+                field.smartDashesType = .no
+                field.smartQuotesType = .no
+                field.text = text
+                field.addAction(UIAction { _ in validate() }, for: .editingChanged)
+            }
+        }
+        if key == nil { addField("Key", nil) }
+        addField("Value", value)
+        dialog.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        dialog.addAction(apply)
+        dialog.preferredAction = apply
+        validate()
+        present(dialog, animated: true)
     }
 
     //  Method for presenting UIAlertController on any ViewController.

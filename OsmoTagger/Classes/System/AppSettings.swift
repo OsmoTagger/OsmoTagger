@@ -9,43 +9,22 @@ import GLMap
 import UIKit
 
 //  Singleton for storing app settings
+@MainActor
 final class AppSettings: NSObject {
     static let settings = AppSettings()
     
-    // Reading the modified and created objects into the AppSettings.settings.savedObjects variable.
+    let drafts = DraftStore(directory: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0])
+    var serverChanged: EmptyBlock?
+    var frameVisibilityChanged: EmptyBlock?
+
     override init() {
-        do {
-            let data = try Data(contentsOf: savedNodesURL)
-            savedObjects = try JSONDecoder().decode([Int: OSMAnyObject].self, from: data)
-        } catch {
-            // When initializing AppSettings.settings, we cannot use the Log function. Only after initialization.
-            logs.append("Error init savedObjects: \(error)")
-            savedObjects = [:]
-        }
-        do {
-            let data = try Data(contentsOf: deletedNodesURL)
-            deletedObjects = try JSONDecoder().decode([Int: OSMAnyObject].self, from: data)
-        } catch {
-            logs.append("Error init deletedObjects: \(error)")
-            deletedObjects = [:]
-        }
-        do {
-            let data = try Data(contentsOf: logsURL)
-            var lastLogs = try JSONDecoder().decode([String].self, from: data)
-            if lastLogs.count > 1000 {
-                lastLogs = Array(lastLogs.prefix(99))
-            }
-            logs += lastLogs
-        } catch {
-            logs.append("Error init logs: \(error)")
-            logs = []
+        super.init()
+        if let data = try? Data(contentsOf: logsURL),
+           let previous = try? JSONDecoder().decode([String].self, from: data) {
+            logs = Array(previous.suffix(1000))
         }
     }
-    
-    //  Called when changing savedObjects - to update counter on SavedObjectButton
-    var savedNodesCounterClosure: EmptyBlock?
-    //  Called when changing savedObjects - to update the map
-    var showSavedObjectClosure: EmptyBlock?
+
     // Closure that is called in the MapClient class to display or delete a vector object
     var showVectorObjectClosure: ((GLMapVectorObject?) -> Void)?
     
@@ -106,6 +85,7 @@ final class AppSettings: NSObject {
         }
         set {
             UserDefaults.standard.set(newValue, forKey: "sourceFrameisHidden")
+            frameVisibilityChanged?()
         }
     }
     
@@ -117,7 +97,9 @@ final class AppSettings: NSObject {
             UserDefaults.standard.bool(forKey: "isDevServer")
         }
         set {
+            guard newValue != isDevServer, drafts.changes.isEmpty, drafts.readError == nil else { return }
             UserDefaults.standard.set(newValue, forKey: "isDevServer")
+            serverChanged?()
         }
     }
     
@@ -137,132 +119,54 @@ final class AppSettings: NSObject {
         }
     }
     
+    private let tokens = TokenStore(service: Bundle.main.bundleIdentifier ?? "OsmoTagger", defaults: .standard)
+    private var tokenKey: String { isDevServer ? "dev_access_token" : "access_token" }
+
     var token: String? {
-        get {
-            if isDevServer {
-                return UserDefaults.standard.string(forKey: "dev_access_token")
-            } else {
-                return UserDefaults.standard.string(forKey: "access_token")
-            }
-        }
-        set {
-            if newValue == nil {
-                userName = nil
-            } else {
-                Task {
-                    let userInfo = try? await OsmClient.client.getUserInfo()
-                    if let userInfo {
-                        userName = userInfo.user.display_name
-                    }
-                }
-            }
-            if isDevServer {
-                UserDefaults.standard.set(newValue, forKey: "dev_access_token")
-            } else {
-                UserDefaults.standard.set(newValue, forKey: "access_token")
-            }
-        }
+        get throws { try tokens.read(tokenKey) }
     }
-    
+
+    func setToken(_ token: String?) throws {
+        try tokens.write(token, for: tokenKey)
+        if token == nil { userName = nil }
+    }
+
+    private var nameKey: String { isDevServer ? "dev_userName" : "userName" }
+
     var userName: String? {
-        get {
-            if isDevServer {
-                return UserDefaults.standard.string(forKey: "dev_userName")
-            } else {
-                return UserDefaults.standard.string(forKey: "userName")
-            }
-        }
-        set {
-            if isDevServer {
-                UserDefaults.standard.set(newValue, forKey: "dev_userName")
-            } else {
-                UserDefaults.standard.set(newValue, forKey: "userName")
-            }
-        }
+        get { UserDefaults.standard.string(forKey: nameKey) }
+        set { UserDefaults.standard.set(newValue, forKey: nameKey) }
     }
-    
-    var clienID: String {
-        if isDevServer {
-            return ApiKeys.devClientID
-        } else {
-            return ApiKeys.prodClienID
-        }
+
+    var mapAPIKey: String {
+        Bundle.main.infoDictionary?["GLMAP_API_KEY"] as? String ?? ""
     }
-    
+
+    var clientID: String {
+        Bundle.main.infoDictionary?[isDevServer ? "OSM_DEV_CLIENT_ID" : "OSM_CLIENT_ID"] as? String ?? ""
+    }
+
     var clientSecret: String {
-        if isDevServer {
-            return ApiKeys.devClientSecret
-        } else {
-            return ApiKeys.prodClientSecret
-        }
+        Bundle.main.infoDictionary?[isDevServer ? "OSM_DEV_CLIENT_SECRET" : "OSM_CLIENT_SECRET"] as? String ?? ""
     }
-    
+
     //  Gives a unique id that is applied to the created objects.
     var nextID: Int {
-        let i = UserDefaults.standard.integer(forKey: "nextNodeID")
-        if i == 0 {
-            UserDefaults.standard.set(-2, forKey: "nextNodeID")
-            return -1
-        } else {
-            UserDefaults.standard.set(i - 1, forKey: "nextNodeID")
-            return i
+        var number = min(-1, UserDefaults.standard.integer(forKey: "nextNodeID"))
+        while drafts.changes[OSMObjectID(kind: .node, number: number)] != nil {
+            number -= 1
         }
+        UserDefaults.standard.set(number - 1, forKey: "nextNodeID")
+        return number
     }
-    
-    // the variable in which the comment is written, which the user assigns to changeset. Used on EditVC, SavedNodesVC and OsmClient
-    var changeSetComment: String?
     
     // MARK: PRESETS
 
-    var chunks: [String: [ItemElements]] = [:]
-    
-    var categories: [Category] = []
-    
-    var itemPathes: [[String: String]: ItemPath] = [:]
-    
-    // MARK: FILE PATHES
-    
-    // Path to a file that stores modified and created objects
-    let savedNodesURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("savedNodes.data")
-    
-    // Path to a file that stores objects marked for deletion
-    let deletedNodesURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("deletedNodes.data")
-    
-    //  Stores objects downloaded from OSM server
-    var inputObjects: [Int: Any] = [:]
-    
-    //  Stores and writes created and modified objects to a file
-    var savedObjects: [Int: OSMAnyObject] = [:] {
-        didSet {
-            savedNodesCounterClosure?()
-            showSavedObjectClosure?()
-            do {
-                let data = try JSONEncoder().encode(savedObjects)
-                try data.write(to: savedNodesURL, options: .atomic)
-            } catch {
-                let text = "Error while write saved objects: \(error)"
-                Alert.showAlert(text)
-                Log(text)
-            }
-        }
-    }
-    
-    // Objects marked for deletion
-    var deletedObjects: [Int: OSMAnyObject] = [:] {
-        didSet {
-            savedNodesCounterClosure?()
-            showSavedObjectClosure?()
-            do {
-                let data = try JSONEncoder().encode(deletedObjects)
-                try data.write(to: deletedNodesURL, options: .atomic)
-            } catch {
-                let text = "Error while write saved objects: \(error)"
-                Log(text)
-                Alert.showAlert(text)
-            }
-        }
-    }
-    
+    var catalog: PresetCatalog?
+    var presetLoadingFailed = false
+    var categories: [Category] { catalog?.categories ?? [] }
+    var chunks: [String: [ItemElements]] { catalog?.chunks ?? [:] }
+
     // MARK: LOGS
 
     private let logsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("logs.data")

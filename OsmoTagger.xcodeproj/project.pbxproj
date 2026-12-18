@@ -14,7 +14,7 @@
 		2042BCF4289C697A0026514E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2042BCF3289C697A0026514E /* Assets.xcassets */; };
 		2042BCF7289C697A0026514E /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 2042BCF5289C697A0026514E /* LaunchScreen.storyboard */; };
 		2C1676EE29A7D50C004DD9D3 /* MapClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1676ED29A7D50B004DD9D3 /* MapClient.swift */; };
-		2C1A361229B0674400AF3BEB /* String.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1A361129B0674400AF3BEB /* String.swift */; };
+		2C1A361229B0674400AF3BEB /* TagValues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1A361129B0674400AF3BEB /* TagValues.swift */; };
 		2C24FA502A0AFA6300C9ACA3 /* circle_location.svg in Resources */ = {isa = PBXBuildFile; fileRef = 2C24FA4F2A0AFA6300C9ACA3 /* circle_location.svg */; };
 		2C27010C2A01AB6100A65363 /* Terms of service.md in Resources */ = {isa = PBXBuildFile; fileRef = 2C27010B2A01AB6000A65363 /* Terms of service.md */; };
 		2C2F972829D53DB200A994C8 /* UpdateSourceDataProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C2F972729D53DB100A994C8 /* UpdateSourceDataProtocol.swift */; };
@@ -27,6 +27,8 @@
 		2C9DEBD429B526980058CCC2 /* JSOM presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C9DEBD329B526980058CCC2 /* JSOM presets.swift */; };
 		2CA6A3FF29CAB965004233E2 /* Parser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CA6A3F829CAB964004233E2 /* Parser.swift */; };
 		2CA74E96291EE1BD00413930 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CA74E95291EE1BD00413930 /* AppSettings.swift */; };
+		852D7766A456BCD000000002 /* DraftStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 852D7766A456BCD000000001 /* DraftStore.swift */; };
+		852D7766A456BCD000000012 /* TokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 852D7766A456BCD000000011 /* TokenStore.swift */; };
 		2CB58A6329ECF01800FD0E59 /* QuickGuideViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CB58A6229ECF01800FD0E59 /* QuickGuideViewController.swift */; };
 		2CCB304229D4553100C8E5E7 /* SelectObjectViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CCB304129D4553100C8E5E7 /* SelectObjectViewController.swift */; };
 		2CD2E7AC29D30D150042D36E /* MultiSelectViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CD2E7AB29D30D150042D36E /* MultiSelectViewController.swift */; };
@@ -46,12 +48,9 @@
 		6CF514DF28FB4C14001D2758 /* libexpat.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 6CF514DE28FB4C14001D2758 /* libexpat.tbd */; };
 		6CF5D93928FB485F001D2758 /* osmium.mm in Sources */ = {isa = PBXBuildFile; fileRef = 6CF5D93828FB485F001D2758 /* osmium.mm */; };
 		E301D2E02ABDE19100C86D33 /* ScreenManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E301D2DF2ABDE19100C86D33 /* ScreenManager.swift */; };
-		E301D2E22ABE2A1F00C86D33 /* ScrollViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E301D2E12ABE2A1F00C86D33 /* ScrollViewController.swift */; };
 		E3021DAC2A8FFF86000E789A /* MapStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3021DAB2A8FFF86000E789A /* MapStyles.swift */; };
 		E3021DB82A909249000E789A /* SheetViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3021DB72A909249000E789A /* SheetViewController.swift */; };
 		E336A0C82ABFCD93003E8890 /* KeyValueEditCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = E336A0C72ABFCD93003E8890 /* KeyValueEditCell.swift */; };
-		E336A0CA2ABFDB72003E8890 /* UIColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E336A0C92ABFDB72003E8890 /* UIColor.swift */; };
-		E3373F4A2ABBA47C0055B329 /* defaultPresets.xml in Sources */ = {isa = PBXBuildFile; fileRef = E36A67DA2ABB8B3900824794 /* defaultPresets.xml */; };
 		E3373F4B2ABBA5110055B329 /* defaultPresets.xml in CopyFiles */ = {isa = PBXBuildFile; fileRef = E36A67DA2ABB8B3900824794 /* defaultPresets.xml */; };
 		E33A71AA2AB9E75D009D9508 /* Alert.swift in Sources */ = {isa = PBXBuildFile; fileRef = E33A71A92AB9E75D009D9508 /* Alert.swift */; };
 		E33A71CC2ABA3580009D9508 /* Common.swift in Sources */ = {isa = PBXBuildFile; fileRef = E33A71CB2ABA3580009D9508 /* Common.swift */; };
@@ -64,13 +63,11 @@
 		E3540AFE2A71AFB400649564 /* CustomViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3540AFD2A71AFB400649564 /* CustomViews.swift */; };
 		E3540B012A71B01300649564 /* NavigationControllers.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3540B002A71B01300649564 /* NavigationControllers.swift */; };
 		E3540B032A71B0DF00649564 /* SelectValuesCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3540B022A71B0DF00649564 /* SelectValuesCell.swift */; };
-		E3540B052A71B1A300649564 /* CustomSafari.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3540B042A71B1A300649564 /* CustomSafari.swift */; };
 		E3540B072A71B1DB00649564 /* Buttons.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3540B062A71B1DB00649564 /* Buttons.swift */; };
 		E3540B092A71B26D00649564 /* AnyEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3540B082A71B26D00649564 /* AnyEnums.swift */; };
 		E3540B0B2A71B2D600649564 /* AnyStructs.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3540B0A2A71B2D600649564 /* AnyStructs.swift */; };
 		E3540B0D2A71BDA100649564 /* MapZoomButtonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3540B0C2A71BDA100649564 /* MapZoomButtonsView.swift */; };
 		E3540B132A71D1FA00649564 /* ScreenSettingsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3540B122A71D1FA00649564 /* ScreenSettingsViewController.swift */; };
-		E3540B152A71DAFE00649564 /* SecreenSettingsCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3540B142A71DAFE00649564 /* SecreenSettingsCell.swift */; };
 		E36A67DB2ABB8B3900824794 /* defaultPresets.xml in Resources */ = {isa = PBXBuildFile; fileRef = E36A67DA2ABB8B3900824794 /* defaultPresets.xml */; };
 		E36A67EE2ABB8D6500824794 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = E36A67ED2ABB8D6500824794 /* main.swift */; };
 		E36A67F42ABB8DD300824794 /* PresetRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = E36A67F32ABB8DD300824794 /* PresetRecognition.swift */; };
@@ -81,12 +78,12 @@
 		E36A67FF2ABB8E6100824794 /* JSOM presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C9DEBD329B526980058CCC2 /* JSOM presets.swift */; };
 		E36A68002ABB8FC600824794 /* Parser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CA6A3F829CAB964004233E2 /* Parser.swift */; };
 		E36A68022ABB905F00824794 /* OsmParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = E36A68012ABB905F00824794 /* OsmParser.swift */; };
-		E3AA63A82A7BBD14008BFBD5 /* ApiKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3AA63A72A7BBD14008BFBD5 /* ApiKeys.swift */; };
 		E3B9A5CD2A463E0400C6839A /* GLMap in Frameworks */ = {isa = PBXBuildFile; productRef = E3B9A5CC2A463E0400C6839A /* GLMap */; };
 		E3B9A5CF2A463E1800C6839A /* XMLCoder in Frameworks */ = {isa = PBXBuildFile; productRef = E3B9A5CE2A463E1800C6839A /* XMLCoder */; };
 		E3C1BB232ABAF61B00B4BFD6 /* StretchableCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3C1BB222ABAF61B00B4BFD6 /* StretchableCell.swift */; };
 		E3C1BB252ABAF9E900B4BFD6 /* LogsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3C1BB242ABAF9E900B4BFD6 /* LogsViewController.swift */; };
 		E3D2CE672ABC2C4C009789BB /* Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = E34E4AE02A981ECD00D65A92 /* Presets.swift */; };
+		AE1200A10001000100000001 /* OsmoTaggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1200A10001000100000002 /* OsmoTaggerTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -112,7 +109,7 @@
 		2042BCF6289C697A0026514E /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		2042BCF8289C697A0026514E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		2C1676ED29A7D50B004DD9D3 /* MapClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapClient.swift; sourceTree = "<group>"; };
-		2C1A361129B0674400AF3BEB /* String.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = String.swift; sourceTree = "<group>"; };
+		2C1A361129B0674400AF3BEB /* TagValues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagValues.swift; sourceTree = "<group>"; };
 		2C24FA4F2A0AFA6300C9ACA3 /* circle_location.svg */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = circle_location.svg; sourceTree = "<group>"; };
 		2C27010B2A01AB6000A65363 /* Terms of service.md */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = net.daringfireball.markdown; path = "Terms of service.md"; sourceTree = "<group>"; };
 		2C2F972729D53DB100A994C8 /* UpdateSourceDataProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateSourceDataProtocol.swift; sourceTree = "<group>"; };
@@ -126,6 +123,8 @@
 		2C9DEBD329B526980058CCC2 /* JSOM presets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JSOM presets.swift"; sourceTree = "<group>"; };
 		2CA6A3F829CAB964004233E2 /* Parser.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Parser.swift; sourceTree = "<group>"; };
 		2CA74E95291EE1BD00413930 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		852D7766A456BCD000000001 /* DraftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DraftStore.swift; sourceTree = "<group>"; };
+		852D7766A456BCD000000011 /* TokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenStore.swift; sourceTree = "<group>"; };
 		2CAEF13D29FAD50B00894DED /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		2CB58A6229ECF01800FD0E59 /* QuickGuideViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickGuideViewController.swift; sourceTree = "<group>"; };
 		2CCB304129D4553100C8E5E7 /* SelectObjectViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectObjectViewController.swift; sourceTree = "<group>"; };
@@ -163,11 +162,9 @@
 		6CF514DE28FB4C14001D2758 /* libexpat.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libexpat.tbd; path = usr/lib/libexpat.tbd; sourceTree = SDKROOT; };
 		6CF5D93828FB485F001D2758 /* osmium.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = osmium.mm; sourceTree = "<group>"; };
 		E301D2DF2ABDE19100C86D33 /* ScreenManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenManager.swift; sourceTree = "<group>"; };
-		E301D2E12ABE2A1F00C86D33 /* ScrollViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollViewController.swift; sourceTree = "<group>"; };
 		E3021DAB2A8FFF86000E789A /* MapStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapStyles.swift; sourceTree = "<group>"; };
 		E3021DB72A909249000E789A /* SheetViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SheetViewController.swift; sourceTree = "<group>"; };
 		E336A0C72ABFCD93003E8890 /* KeyValueEditCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyValueEditCell.swift; sourceTree = "<group>"; };
-		E336A0C92ABFDB72003E8890 /* UIColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIColor.swift; sourceTree = "<group>"; };
 		E33A71A92AB9E75D009D9508 /* Alert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Alert.swift; sourceTree = "<group>"; };
 		E33A71CB2ABA3580009D9508 /* Common.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Common.swift; sourceTree = "<group>"; };
 		E34E4AE02A981ECD00D65A92 /* Presets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Presets.swift; sourceTree = "<group>"; };
@@ -179,13 +176,11 @@
 		E3540AFD2A71AFB400649564 /* CustomViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomViews.swift; sourceTree = "<group>"; };
 		E3540B002A71B01300649564 /* NavigationControllers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationControllers.swift; sourceTree = "<group>"; };
 		E3540B022A71B0DF00649564 /* SelectValuesCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectValuesCell.swift; sourceTree = "<group>"; };
-		E3540B042A71B1A300649564 /* CustomSafari.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomSafari.swift; sourceTree = "<group>"; };
 		E3540B062A71B1DB00649564 /* Buttons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buttons.swift; sourceTree = "<group>"; };
 		E3540B082A71B26D00649564 /* AnyEnums.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnyEnums.swift; sourceTree = "<group>"; };
 		E3540B0A2A71B2D600649564 /* AnyStructs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnyStructs.swift; sourceTree = "<group>"; };
 		E3540B0C2A71BDA100649564 /* MapZoomButtonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapZoomButtonsView.swift; sourceTree = "<group>"; };
 		E3540B122A71D1FA00649564 /* ScreenSettingsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenSettingsViewController.swift; sourceTree = "<group>"; };
-		E3540B142A71DAFE00649564 /* SecreenSettingsCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecreenSettingsCell.swift; sourceTree = "<group>"; };
 		E36A67DA2ABB8B3900824794 /* defaultPresets.xml */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = defaultPresets.xml; sourceTree = "<group>"; };
 		E36A67EB2ABB8D6500824794 /* Line tools */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "Line tools"; sourceTree = BUILT_PRODUCTS_DIR; };
 		E36A67ED2ABB8D6500824794 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
@@ -194,9 +189,11 @@
 		E36A67F52ABB8DDE00824794 /* LineToolsMethods.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LineToolsMethods.swift; sourceTree = "<group>"; };
 		E36A67F72ABB8DEB00824794 /* LineTool settings.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "LineTool settings.swift"; sourceTree = "<group>"; };
 		E36A68012ABB905F00824794 /* OsmParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OsmParser.swift; path = "line tools/OsmParser.swift"; sourceTree = SOURCE_ROOT; };
-		E3AA63A72A7BBD14008BFBD5 /* ApiKeys.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = ApiKeys.swift; path = ../../../Downloads/ApiKeys.swift; sourceTree = "<group>"; };
+		E3AA63A72A7BBD14008BFBD5 /* Config.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		E3C1BB222ABAF61B00B4BFD6 /* StretchableCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StretchableCell.swift; sourceTree = "<group>"; };
 		E3C1BB242ABAF9E900B4BFD6 /* LogsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogsViewController.swift; sourceTree = "<group>"; };
+		AE1200A10001000100000002 /* OsmoTaggerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OsmoTaggerTests.swift; sourceTree = "<group>"; };
+		AE1200A10001000100000003 /* OsmoTaggerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = OsmoTaggerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -230,6 +227,7 @@
 				2C5D72E72A1B979C00074F23 /* work_plane.md */,
 				2C27010B2A01AB6000A65363 /* Terms of service.md */,
 				2042BCE9289C696E0026514E /* OsmoTagger */,
+				AE1200A10001000100000004 /* OsmoTaggerTests */,
 				E36A67EC2ABB8D6500824794 /* Line tools */,
 				2042BCE8289C696E0026514E /* Products */,
 				6CF514D728FB4B05001D2758 /* Frameworks */,
@@ -240,6 +238,7 @@
 			isa = PBXGroup;
 			children = (
 				2042BCE7289C696E0026514E /* OsmoTagger.app */,
+				AE1200A10001000100000003 /* OsmoTaggerTests.xctest */,
 				E36A67EB2ABB8D6500824794 /* Line tools */,
 			);
 			name = Products;
@@ -257,7 +256,7 @@
 				6C76E74928EC11110048C378 /* bridges */,
 				2C1A361929B157FC00AF3BEB /* Structures */,
 				2042BCEC289C696E0026514E /* SceneDelegate.swift */,
-				E3AA63A72A7BBD14008BFBD5 /* ApiKeys.swift */,
+				E3AA63A72A7BBD14008BFBD5 /* Config.xcconfig */,
 				2042BCEA289C696E0026514E /* AppDelegate.swift */,
 				2042BCF0289C696E0026514E /* Main.storyboard */,
 				2042BCF3289C697A0026514E /* Assets.xcassets */,
@@ -308,8 +307,7 @@
 			children = (
 				2C4EEE812986154300F9AAF9 /* UIViewController.swift */,
 				2CDEA6D629862C2B00E5219D /* GLMapVectorObject.swift */,
-				E336A0C92ABFDB72003E8890 /* UIColor.swift */,
-				2C1A361129B0674400AF3BEB /* String.swift */,
+				2C1A361129B0674400AF3BEB /* TagValues.swift */,
 			);
 			path = Extensions;
 			sourceTree = "<group>";
@@ -320,10 +318,8 @@
 				E3540AF22A71ADFC00649564 /* Cells */,
 				E3540AFF2A71AFD400649564 /* System */,
 				E3540AFD2A71AFB400649564 /* CustomViews.swift */,
-				E3540B042A71B1A300649564 /* CustomSafari.swift */,
 				E3540B0C2A71BDA100649564 /* MapZoomButtonsView.swift */,
 				E33A71A92AB9E75D009D9508 /* Alert.swift */,
-				E301D2E12ABE2A1F00C86D33 /* ScrollViewController.swift */,
 				E3021DB72A909249000E789A /* SheetViewController.swift */,
 				E3540B062A71B1DB00649564 /* Buttons.swift */,
 				E3540B002A71B01300649564 /* NavigationControllers.swift */,
@@ -417,7 +413,6 @@
 				E3540AFB2A71AF7D00649564 /* ItemCell.swift */,
 				E336A0C72ABFCD93003E8890 /* KeyValueEditCell.swift */,
 				E3C1BB222ABAF61B00B4BFD6 /* StretchableCell.swift */,
-				E3540B142A71DAFE00649564 /* SecreenSettingsCell.swift */,
 				E3540AF92A71AF5A00649564 /* CategoryCell.swift */,
 			);
 			path = Cells;
@@ -434,6 +429,8 @@
 				E33A71CB2ABA3580009D9508 /* Common.swift */,
 				E3021DAB2A8FFF86000E789A /* MapStyles.swift */,
 				2CA74E95291EE1BD00413930 /* AppSettings.swift */,
+				852D7766A456BCD000000001 /* DraftStore.swift */,
+				852D7766A456BCD000000011 /* TokenStore.swift */,
 			);
 			path = System;
 			sourceTree = "<group>";
@@ -449,6 +446,12 @@
 				E36A67ED2ABB8D6500824794 /* main.swift */,
 			);
 			path = "Line tools";
+			sourceTree = "<group>";
+		};
+		AE1200A10001000100000004 /* OsmoTaggerTests */ = {
+			isa = PBXGroup;
+			children = (AE1200A10001000100000002 /* OsmoTaggerTests.swift */,);
+			path = OsmoTaggerTests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -495,6 +498,17 @@
 			productReference = E36A67EB2ABB8D6500824794 /* Line tools */;
 			productType = "com.apple.product-type.tool";
 		};
+		AE1200A10001000100000005 /* OsmoTaggerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AE1200A10001000100000006;
+			buildPhases = (AE1200A10001000100000007 /* Sources */,);
+			buildRules = ();
+			dependencies = (AE1200A10001000100000008 /* OsmoTagger */,);
+			name = OsmoTaggerTests;
+			productName = OsmoTaggerTests;
+			productReference = AE1200A10001000100000003 /* OsmoTaggerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -532,6 +546,7 @@
 			projectRoot = "";
 			targets = (
 				2042BCE6289C696E0026514E /* OsmoTagger */,
+				AE1200A10001000100000005 /* OsmoTaggerTests */,
 				E36A67EA2ABB8D6500824794 /* Line tools */,
 			);
 		};
@@ -561,20 +576,17 @@
 				2CD4B48629C7475100040018 /* ItemTagsViewController.swift in Sources */,
 				2CE00A812A253DA5008A6119 /* MapClientProtocol.swift in Sources */,
 				2CD9133A29AB94F500A4A853 /* EditObjectViewController.swift in Sources */,
-				E301D2E22ABE2A1F00C86D33 /* ScrollViewController.swift in Sources */,
 				2CCB304229D4553100C8E5E7 /* SelectObjectViewController.swift in Sources */,
 				2C5662C12912788600E5B4D5 /* OSM structures.swift in Sources */,
 				E3540B032A71B0DF00649564 /* SelectValuesCell.swift in Sources */,
 				E3540AF62A71AE7400649564 /* SelectObjectCell.swift in Sources */,
 				2C5662BD291275FA00E5B4D5 /* OsmClient.swift in Sources */,
 				2C9DEBD429B526980058CCC2 /* JSOM presets.swift in Sources */,
-				E3540B052A71B1A300649564 /* CustomSafari.swift in Sources */,
 				2CB58A6329ECF01800FD0E59 /* QuickGuideViewController.swift in Sources */,
 				E336A0C82ABFCD93003E8890 /* KeyValueEditCell.swift in Sources */,
 				E3540AFE2A71AFB400649564 /* CustomViews.swift in Sources */,
 				E3540B0B2A71B2D600649564 /* AnyStructs.swift in Sources */,
 				E3540AFC2A71AF7D00649564 /* ItemCell.swift in Sources */,
-				E3AA63A82A7BBD14008BFBD5 /* ApiKeys.swift in Sources */,
 				2C450A762A326EFF001D73A9 /* TestViewController.swift in Sources */,
 				6C8B010C28FC030B00C9238D /* option_clean.cpp in Sources */,
 				6C8B010D28FC030B00C9238D /* util.cpp in Sources */,
@@ -588,9 +600,8 @@
 				E3C1BB232ABAF61B00B4BFD6 /* StretchableCell.swift in Sources */,
 				E3540B012A71B01300649564 /* NavigationControllers.swift in Sources */,
 				E3540B092A71B26D00649564 /* AnyEnums.swift in Sources */,
-				2C1A361229B0674400AF3BEB /* String.swift in Sources */,
+				2C1A361229B0674400AF3BEB /* TagValues.swift in Sources */,
 				2C1676EE29A7D50C004DD9D3 /* MapClient.swift in Sources */,
-				E3540B152A71DAFE00649564 /* SecreenSettingsCell.swift in Sources */,
 				2042BCEF289C696E0026514E /* MapViewController.swift in Sources */,
 				2CA6A3FF29CAB965004233E2 /* Parser.swift in Sources */,
 				2C478A9929E69BCB004E35E1 /* SettingsViewController.swift in Sources */,
@@ -603,8 +614,9 @@
 				E3C1BB252ABAF9E900B4BFD6 /* LogsViewController.swift in Sources */,
 				E3021DAC2A8FFF86000E789A /* MapStyles.swift in Sources */,
 				2CA74E96291EE1BD00413930 /* AppSettings.swift in Sources */,
+				852D7766A456BCD000000002 /* DraftStore.swift in Sources */,
+				852D7766A456BCD000000012 /* TokenStore.swift in Sources */,
 				E33A71CC2ABA3580009D9508 /* Common.swift in Sources */,
-				E336A0CA2ABFDB72003E8890 /* UIColor.swift in Sources */,
 				2C4EEE822986154300F9AAF9 /* UIViewController.swift in Sources */,
 				2042BCEB289C696E0026514E /* AppDelegate.swift in Sources */,
 				2C2F972829D53DB200A994C8 /* UpdateSourceDataProtocol.swift in Sources */,
@@ -623,7 +635,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				E3D2CE672ABC2C4C009789BB /* Presets.swift in Sources */,
-				E3373F4A2ABBA47C0055B329 /* defaultPresets.xml in Sources */,
 				E36A68002ABB8FC600824794 /* Parser.swift in Sources */,
 				E36A67FF2ABB8E6100824794 /* JSOM presets.swift in Sources */,
 				E36A67F92ABB8E2700824794 /* OSM structures.swift in Sources */,
@@ -635,7 +646,31 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AE1200A10001000100000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AE1200A10001000100000001 /* OsmoTaggerTests.swift in Sources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXContainerItemProxy section */
+		AE1200A10001000100000009 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2042BCDF289C696E0026514E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2042BCE6289C696E0026514E;
+			remoteInfo = OsmoTagger;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		AE1200A10001000100000008 /* OsmoTagger */ = {
+			isa = PBXTargetDependency;
+			target = 2042BCE6289C696E0026514E /* OsmoTagger */;
+			targetProxy = AE1200A10001000100000009;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		2042BCF0289C696E0026514E /* Main.storyboard */ = {
@@ -771,6 +806,7 @@
 		};
 		2042BCFC289C697A0026514E /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = E3AA63A72A7BBD14008BFBD5 /* Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -820,6 +856,7 @@
 		};
 		2042BCFD289C697A0026514E /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = E3AA63A72A7BBD14008BFBD5 /* Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -909,6 +946,34 @@
 			};
 			name = Release;
 		};
+		AE1200A1000100010000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.globus.osmotagger.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OsmoTagger.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OsmoTagger";
+			};
+			name = Debug;
+		};
+		AE1200A1000100010000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.globus.osmotagger.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OsmoTagger.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OsmoTagger";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -939,6 +1004,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		AE1200A10001000100000006 /* Build configuration list for OsmoTaggerTests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AE1200A1000100010000000A /* Debug */,
+				AE1200A1000100010000000B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -954,9 +1028,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/GLMap/GLMapSwift";
 			requirement = {
-				kind = versionRange;
-				maximumVersion = 2.0.0;
-				minimumVersion = 1.0.0;
+				kind = upToNextMinorVersion;
+				minimumVersion = 2.3.1;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

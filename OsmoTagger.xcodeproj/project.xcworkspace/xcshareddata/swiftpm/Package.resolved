@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/GLMap/GLMapSwift",
       "state" : {
-        "revision" : "5430c824a937e9e09994395bfc8df89577a576f1",
-        "version" : "1.7.5"
+        "revision" : "525f663cd36f41fa0c99705a05965d8209c982cf",
+        "version" : "2.3.1"
       }
     },
     {

@@ -4,3 +4,4 @@ xcuserdata
 ApiKeys.swift
 fastlane/report.xml
 fastlane/secretKey.p8
+OsmoTagger/Config.local.xcconfig

@@ -14,37 +14,19 @@ class LogsViewController: SheetViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         
-        let titleView = SettingsTitleView()
-        titleView.icon.image = UIImage(systemName: "list.bullet.circle")
-        titleView.label.text = "App logs"
-        titleView.addConstraints([
-            titleView.heightAnchor.constraint(equalToConstant: 30),
-        ])
-        navigationItem.titleView = titleView
-        
-        view.backgroundColor = .systemBackground
-        
-        let flexibleSpace = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
-        let item = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), style: .plain, target: self, action: #selector(tapShare))
-        toolbarItems = [flexibleSpace, item, flexibleSpace]
-        
+        title = "App logs"
+        let share = UIBarButtonItem(barButtonSystemItem: .action, target: self, action: #selector(tapShare))
+        rightButtons = [share]
         setTableView()
     }
-    
-    override func viewWillAppear(_: Bool) {
-        navigationController?.setToolbarHidden(false, animated: true)
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        tableView.reloadData()
+        guard let last = AppSettings.settings.logs.indices.last else { return }
+        tableView.scrollToRow(at: IndexPath(row: last, section: 0), at: .bottom, animated: false)
     }
-    
-    override func viewWillDisappear(_: Bool) {
-        navigationController?.setToolbarHidden(true, animated: true)
-    }
-    
-    override func viewDidAppear(_: Bool) {
-        let last = AppSettings.settings.logs.count - 1
-        let lastIndexPath = IndexPath(row: last, section: 0)
-        tableView.scrollToRow(at: lastIndexPath, at: .bottom, animated: true)
-    }
-    
+
     private func setTableView() {
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 50
@@ -61,25 +43,11 @@ class LogsViewController: SheetViewController {
         ])
     }
     
-    @objc private func tapShare() {
-        let zipURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("logs.zip")
-        do {
-            let data = try NSKeyedArchiver.archivedData(withRootObject: AppSettings.settings.logs, requiringSecureCoding: false)
-            try data.write(to: zipURL, options: .atomic)
-        } catch {
-            Log("Error archived data: \(error)")
-            Alert.showAlert("Error archived data: \(error)")
-            return
-        }
-        let actVC = UIActivityViewController(activityItems: [zipURL], applicationActivities: nil)
-        present(actVC, animated: true, completion: {
-            do {
-                try FileManager.default.removeItem(at: zipURL)
-            } catch {
-                Alert.showAlert("Error remove logs.zip \(error)")
-                Log("Error remove logs.zip \(error)")
-            }
-        })
+    @objc private func tapShare(_ sender: UIBarButtonItem) {
+        let text = AppSettings.settings.logs.joined(separator: "\n")
+        let activity = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+        activity.popoverPresentationController?.barButtonItem = sender
+        present(activity, animated: true)
     }
 }
 

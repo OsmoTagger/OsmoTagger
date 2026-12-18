@@ -9,6 +9,7 @@ import Foundation
 import GLMap
 
 //  The protocol is used to send data from MapClient to MapViewController.
+@MainActor
 protocol MapClientProtocol: NSObject {
     // Add and remove drawble layers
     func addDrawble(layer: GLMapDrawable)

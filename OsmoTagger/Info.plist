@@ -2,6 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>GLMAP_API_KEY</key>
+	<string>$(GLMAP_API_KEY)</string>
+	<key>OSM_CLIENT_ID</key>
+	<string>$(OSM_CLIENT_ID)</string>
+	<key>OSM_CLIENT_SECRET</key>
+	<string>$(OSM_CLIENT_SECRET)</string>
+	<key>OSM_DEV_CLIENT_ID</key>
+	<string>$(OSM_DEV_CLIENT_ID)</string>
+	<key>OSM_DEV_CLIENT_SECRET</key>
+	<string>$(OSM_DEV_CLIENT_SECRET)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

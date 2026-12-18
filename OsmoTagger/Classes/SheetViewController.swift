@@ -1,42 +1,40 @@
-//
-//  SheetViewController.swift
-//  OsmoTagger
-//
-//  Created by Аркадий Торвальдс on 19.08.2023.
-//
-
-import Foundation
 import UIKit
 
-// SheetViewController is used within the SheetNavigationController stack. It tracks the screen orientation and adds a close button when necessary for proper functionality in landscape screen orientation
 class SheetViewController: UIViewController {
-    private var closeButton: UIBarButtonItem {
-        let button = UIBarButtonItem(barButtonSystemItem: .close, target: self, action: #selector(tapCloseButton))
-        return button
-    }
+    private lazy var closeButton = UIBarButtonItem(barButtonSystemItem: .close, target: self, action: #selector(closeSheet))
 
     var rightButtons: [UIBarButtonItem] = [] {
-        didSet {
-            rightButtons.insert(closeButton, at: 0)
-            navigationItem.rightBarButtonItems = rightButtons
-        }
+        didSet { navigationItem.rightBarButtonItems = [closeButton] + rightButtons }
     }
-    
+
     init() {
         super.init(nibName: nil, bundle: nil)
         navigationItem.rightBarButtonItems = [closeButton]
     }
-    
+
     @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-    
-    @objc private func tapCloseButton() {
-        if isPad, let sheetNavVC = navigationController as? SheetNavigationController {
-            sheetNavVC.tapCloseClosure?()
+    required init?(coder _: NSCoder) { fatalError() }
+
+    @objc func closeSheet() {
+        if let sheet = navigationController as? SheetNavigationController, let close = sheet.tapCloseClosure {
+            close()
         } else {
             navigationController?.dismiss(animated: true)
         }
+    }
+
+    func setupList(_ table: UITableView, bottom: NSLayoutYAxisAnchor? = nil) {
+        view.backgroundColor = table.backgroundColor
+        table.rowHeight = UITableView.automaticDimension
+        table.estimatedRowHeight = 58
+        table.keyboardDismissMode = .onDrag
+        table.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(table)
+        NSLayoutConstraint.activate([
+            table.topAnchor.constraint(equalTo: view.topAnchor),
+            table.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            table.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            table.bottomAnchor.constraint(equalTo: bottom ?? view.keyboardLayoutGuide.topAnchor, constant: bottom == nil ? 0 : -8),
+        ])
     }
 }

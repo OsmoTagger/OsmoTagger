@@ -1,498 +1,134 @@
-//
-//  ItemTagsViewController.swift
-//  OSM editor
-//
-//  Created by Arkadiy on 19.03.2023.
-//
-
-import Foundation
 import SafariServices
 import UIKit
 
-//  If the main preset tags are not found, the preset tags are opened for manual addition.
-class ItemTagsViewController: SheetViewController {
-    var item: Item
-    
-    var tableView = UITableView()
-    var cellId = "cell"
-    
-    var iconTypes: [UIBarButtonItem] = []
-    
-    var addTagCallback: TagBlock?
-    
+final class ItemTagsViewController: SheetViewController, UITableViewDataSource, UITableViewDelegate {
+    private let item: Item
+    private var elements: [ItemElements] = []
+    private let tableView = UITableView(frame: .zero, style: .insetGrouped)
+    private var catalog: CategoryNavigationController? { navigationController as? CategoryNavigationController }
+
     init(item: Item) {
         self.item = item
         super.init()
     }
-    
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-    
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
         title = item.name
-        prepareElements()
-        
-        addTagCallback = { [weak self] addedTag in
-            guard let self = self else { return }
-            self.navigationController?.setToolbarHidden(false, animated: true)
-            self.view.endEditing(true)
-            for (key, value) in addedTag {
-                if key == "" || value == "" {
-                    let text = """
-                    Key or value cannot be empty!
-                    Key = "\(key)"
-                    Value = "\(value)"
-                    """
-                    self.showAction(message: text, addAlerts: [])
-                    return
-                }
-            }
-            if let navController = self.navigationController as? CategoryNavigationController {
-                navController.objectProperties.merge(addedTag, uniquingKeysWith: { _, new in new })
-            }
-            self.tableView.reloadData()
-        }
-        
-        // Set RightBarItems
-        addIconTypes()
-        rightButtons = iconTypes
-        
-        setTableView()
-    }
-        
-    //  The preset stores "chunks" - duplicate sets of tags as elements. In defaultpresets.xml they are taken out separately from Josm. The method extracts tags from the "chunk" and adds preset elements to the array.
-    //  The method also transfers references to other presets to the end of the array.
-    func prepareElements() {
-        var elements = item.elements
-        var presets: [ItemElements] = [.label(text: "Add tags from other items:")]
-        var i = 0
-        var isFinished = false
-        while !isFinished && i < 20 {
-            i += 1
-            for (index, element) in elements.enumerated().reversed() {
-                switch element {
-                case let .reference(ref):
-                    elements.remove(at: index)
-                    guard let additionalTags = AppSettings.settings.chunks[ref] else { continue }
-                    elements.insert(contentsOf: additionalTags, at: index)
-                case .presetLink:
-                    let preset = elements.remove(at: index)
-                    presets.append(preset)
-                default:
-                    continue
-                }
-            }
-            isFinished = elements.allSatisfy { element -> Bool in
-                switch element {
-                case .presetLink(_), .reference:
-                    return false
-                default:
-                    return true
-                }
-            }
-        }
-        if presets.count > 1 {
-            elements += presets
-            item.elements = elements
-        } else {
-            item.elements = elements
-        }
-    }
-    
-    //  Ste icon types of preset
-    func addIconTypes() {
-        for type in item.type {
-            let iconType = UIImageView()
-            var iconName = ""
-            switch type {
-            case .node:
-                iconName = "osm_element_node"
-            case .way:
-                iconName = "osm_element_way"
-            case .closedway:
-                iconName = "osm_element_closedway"
-            case .multipolygon:
-                iconName = "osm_element_multipolygon"
-            }
-            iconType.image = UIImage(named: iconName)
-            let iconTypeForBar = UIBarButtonItem(customView: iconType)
-            iconTypes.insert(iconTypeForBar, at: 0)
-        }
-    }
-    
-    func setTableView() {
-        tableView.rowHeight = UITableView.automaticDimension
-        tableView.estimatedRowHeight = 50
+        navigationItem.backButtonDisplayMode = .minimal
+        setupList(tableView)
         tableView.delegate = self
         tableView.dataSource = self
-        tableView.register(ItemCell.self, forCellReuseIdentifier: cellId)
-        view.addSubview(tableView)
-        tableView.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                                     tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-                                     tableView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-                                     tableView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)])
-    }
-    
-    @objc func tapCheckBox(sender: CheckBox) {
-        guard let navController = navigationController as? CategoryNavigationController,
-              let cell = tableView.cellForRow(at: sender.indexPath) as? ItemCell else { return }
-        sender.isChecked = !sender.isChecked
-        let elem = item.elements[sender.indexPath.row]
-        switch elem {
-        case let .key(key, value):
-            if sender.isChecked {
-                navController.objectProperties[key] = value
-                cell.valueLabel.text = value
-            } else {
-                navController.objectProperties.removeValue(forKey: key)
-                cell.valueLabel.text = nil
+        tableView.register(ItemCell.self, forCellReuseIdentifier: "field")
+        var links: [ItemElements] = []
+        func expand(_ entries: [ItemElements], visiting: Set<String>) {
+            for entry in entries {
+                switch entry {
+                case let .reference(id):
+                    guard !visiting.contains(id), let chunk = AppSettings.settings.chunks[id] else { continue }
+                    expand(chunk, visiting: visiting.union([id]))
+                case .presetLink:
+                    links.append(entry)
+                default:
+                    elements.append(entry)
+                }
             }
-        case let .check(key, _, valueOn):
-            let def = valueOn ?? "yes"
-            if sender.isChecked {
-                navController.objectProperties[key] = def
-                cell.valueLabel.text = def
-            } else {
-                navController.objectProperties.removeValue(forKey: key)
-                cell.valueLabel.text = nil
-            }
-        default:
-            showAction(message: "Bad index of element", addAlerts: [])
         }
-        tableView.reloadData()
+        expand(item.elements, visiting: [])
+        if !links.isEmpty { elements += [.label(text: "Related presets")] + links }
     }
-    
-    @objc private func addNewTag(key _: String?, value _: String?) {
-        guard let callback = addTagCallback else { return }
-        AddTagManuallyView.showAddTagView(key: nil, value: nil, callback: callback)
-    }
-}
 
-extension ItemTagsViewController: UITableViewDataSource, UITableViewDelegate {
-    func tableView(_: UITableView, numberOfRowsInSection _: Int) -> Int {
-        return item.elements.count
-    }
-    
-    @objc func tapButton(sender: SelectButton) {
-        guard let navController = navigationController as? CategoryNavigationController,
-              let indexPath = sender.indexPath,
-              let cell = tableView.cellForRow(at: indexPath) as? ItemCell else { return }
-        let elem = item.elements[indexPath.row]
-        switch elem {
-        case let .link(wiki):
-            let str = "https://wiki.openstreetmap.org/wiki/" + wiki
-            guard let url = URL(string: str) else {
-                showAction(message: "Error generate URL: \(wiki)", addAlerts: [])
-                return
-            }
-            let svc = CustomSafari(url: url)
-            present(svc, animated: true, completion: nil)
-        case let .presetLink(presetName):
-            guard let item = PresetClient().getItemFromName(name: presetName) else { return }
-            let itemVC = ItemTagsViewController(item: item)
-            navController.pushViewController(itemVC, animated: true)
-        case let .multiselect(key, values, _):
-            let vc = MultiSelectViewController(values: values, key: key, inputValue: navController.objectProperties[key])
-            vc.callbackClosure = { [weak self] newValue in
-                guard let self = self else { return }
-                if let value = newValue {
-                    navController.objectProperties[key] = value
-                } else {
-                    navController.objectProperties.removeValue(forKey: key)
-                }
-                self.tableView.reloadData()
-            }
-            navigationController?.pushViewController(vc, animated: true)
-        case let .text(_, key):
-            addNewTag(key: key, value: nil)
-        case let .check(key, _, valueOn):
-            let defValue = valueOn ?? "yes"
-            if navController.objectProperties[key] == nil {
-                navController.objectProperties[key] = defValue
-                cell.rightIcon.icon.image = UIImage(systemName: "checkmark.square")
-            } else {
-                navController.objectProperties.removeValue(forKey: key)
-                cell.rightIcon.icon.image = UIImage(systemName: "square")
-            }
-        default:
-            return
-        }
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
         tableView.reloadData()
     }
-    
-    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard let cell = tableView.dequeueReusableCell(withIdentifier: cellId, for: indexPath) as? ItemCell,
-              let navController = navigationController as? CategoryNavigationController
-        else {
-            return UITableViewCell()
+
+    private func set(_ value: String?, for key: String) {
+        catalog?.objectProperties[key] = value
+        tableView.reloadData()
+    }
+
+    private func edit(_ key: String) {
+        presentTagEditor(key: key, value: catalog?.objectProperties[key]) { [weak self] key, value in
+            self?.set(value, for: key)
         }
-        let data = item.elements[indexPath.row]
-        switch data {
+    }
+
+    func tableView(_: UITableView, numberOfRowsInSection _: Int) -> Int { elements.count }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "field", for: indexPath) as! ItemCell
+        let tags = catalog?.objectProperties ?? [:]
+        switch elements[indexPath.row] {
         case let .key(key, value):
-            cell.icon.isHidden = false
-            cell.icon.icon.image = UIImage(systemName: "tag")
-            cell.icon.backView.backgroundColor = .systemBackground
-            cell.keyLabel.text = key
-            cell.keyLabel.isHidden = false
-            cell.valueLabel.text = value
-            cell.valueLabel.isHidden = false
-            cell.label.isHidden = true
-            cell.label.text = nil
-            cell.button.isHidden = false
-            cell.button.selectClosure = nil
-            cell.button.indexPath = indexPath
-            cell.button.addTarget(self, action: #selector(tapButton), for: .touchUpInside)
-            if navController.objectProperties[key] == value {
-                cell.rightIcon.icon.image = UIImage(systemName: "checkmark.square")
-            } else {
-                cell.rightIcon.icon.image = UIImage(systemName: "square")
-            }
-            cell.rightIcon.isHidden = false
-            cell.accessoryType = .none
-        case let .link(wiki):
-            cell.icon.icon.image = UIImage(named: "osm_wiki_logo")
-            cell.icon.backView.backgroundColor = .white
-            cell.icon.isHidden = false
-            cell.keyLabel.text = wiki
-            cell.keyLabel.isHidden = true
-            cell.valueLabel.isHidden = true
-            cell.valueLabel.text = nil
-            cell.label.isHidden = false
-            cell.label.text = "Open wiki"
-            cell.button.isHidden = false
-            cell.button.selectClosure = nil
-            cell.button.indexPath = indexPath
-            cell.button.addTarget(self, action: #selector(tapButton), for: .touchUpInside)
-            cell.rightIcon.icon.image = nil
-            cell.rightIcon.isHidden = true
-            cell.accessoryType = .disclosureIndicator
-        case let .text(_, key):
-            cell.icon.icon.image = UIImage(systemName: "tag")
-            cell.icon.backView.backgroundColor = .systemBackground
-            cell.icon.isHidden = false
-            cell.keyLabel.text = key
-            cell.keyLabel.isHidden = false
-            cell.valueLabel.isHidden = false
-            cell.valueLabel.text = navController.objectProperties[key]
-            cell.label.isHidden = true
-            cell.label.text = nil
-            cell.button.indexPath = indexPath
-            cell.button.selectClosure = nil
-            cell.button.addTarget(self, action: #selector(tapButton), for: .touchUpInside)
-            cell.button.isHidden = false
-            cell.rightIcon.icon.image = UIImage(systemName: "keyboard")
-            cell.rightIcon.isHidden = false
-            cell.accessoryType = .none
+            cell.configure(title: key, value: value, checked: tags[key] == value)
+        case .link:
+            cell.configure(title: "Open wiki", symbol: "book", link: true)
+        case let .text(text, key):
+            cell.configure(title: text, value: tags[key] ?? key, symbol: "pencil")
         case let .combo(key, values, _):
-            cell.icon.icon.image = UIImage(systemName: "tag")
-            cell.icon.backView.backgroundColor = .systemBackground
-            cell.icon.isHidden = false
-            cell.keyLabel.text = key
-            cell.keyLabel.isHidden = false
-            cell.valueLabel.isHidden = false
-            cell.valueLabel.text = navController.objectProperties[key]
-            cell.label.text = nil
-            cell.label.isHidden = true
-            cell.button.isHidden = false
-            cell.button.indexPath = indexPath
-            cell.configureButton(values: values, curentValue: navController.objectProperties[key])
-            cell.button.selectClosure = { [weak self] newValue in
-                guard let self = self else { return }
-                if newValue == "Custom value" {
-                    // TODO:
-                    self.addNewTag(key: nil, value: nil)
-                } else {
-                    navController.objectProperties[key] = newValue
-                    cell.valueLabel.text = newValue
+            var options = values.map { value in
+                UIAction(title: value, state: tags[key] == value ? .on : .off) { [weak self] _ in
+                    self?.set(value, for: key)
                 }
-                self.tableView.reloadData()
             }
-            cell.rightIcon.icon.image = UIImage(systemName: "chevron.down")
-            cell.rightIcon.isHidden = false
-            cell.accessoryType = .none
-        case let .multiselect(key, _, _):
-            cell.icon.icon.image = UIImage(systemName: "tag")
-            cell.icon.backView.backgroundColor = .systemBackground
-            cell.icon.isHidden = false
-            cell.keyLabel.text = key
-            cell.keyLabel.isHidden = false
-            cell.valueLabel.isHidden = false
-            if var valuesString = navController.objectProperties[key] {
-                valuesString = valuesString.replacingOccurrences(of: ";", with: ", ")
-                cell.valueLabel.text = valuesString
-            } else {
-                cell.valueLabel.text = nil
-            }
-            cell.valueLabel.isHidden = false
-            cell.label.isHidden = true
-            cell.label.text = nil
-            cell.button.indexPath = indexPath
-            cell.button.addTarget(self, action: #selector(tapButton), for: .touchUpInside)
-            cell.button.isHidden = false
-            cell.button.selectClosure = nil
-            cell.rightIcon.icon.image = nil
-            cell.rightIcon.isHidden = true
-            cell.accessoryType = .disclosureIndicator
-        case let .check(key, text, _):
-            cell.icon.icon.image = UIImage(systemName: "tag")
-            cell.icon.backView.backgroundColor = .systemBackground
-            cell.icon.isHidden = false
-            let keyValue = text ?? key
-            cell.keyLabel.text = keyValue
-            cell.keyLabel.isHidden = false
-            cell.valueLabel.isHidden = false
-            cell.valueLabel.text = navController.objectProperties[key]
-            cell.label.isHidden = true
-            cell.label.text = nil
-            cell.button.isHidden = false
-            cell.button.selectClosure = nil
-            cell.button.indexPath = indexPath
-            cell.button.addTarget(self, action: #selector(tapButton), for: .touchUpInside)
-            if navController.objectProperties[key] != nil {
-                cell.rightIcon.icon.image = UIImage(systemName: "checkmark.square")
-            } else {
-                cell.rightIcon.icon.image = UIImage(systemName: "square")
-            }
-            cell.rightIcon.isHidden = false
-            cell.accessoryType = .none
+            options.append(UIAction(title: "Custom value", image: UIImage(systemName: "pencil")) { [weak self] _ in
+                self?.edit(key)
+            })
+            cell.configure(title: key, value: tags[key] ?? "Choose a value", menu: UIMenu(children: options))
+        case let .multiselect(key, _, text):
+            cell.configure(title: text, value: tags[key]?.replacingOccurrences(of: ";", with: ", ") ?? key, link: true)
+        case let .check(key, text, value):
+            cell.configure(title: text ?? key, value: tags[key] ?? key, checked: tags[key] == (value ?? "yes"))
         case let .label(text):
-            cell.icon.isHidden = true
-            cell.icon.icon.image = nil
-            cell.keyLabel.isHidden = true
-            cell.keyLabel.text = nil
-            cell.valueLabel.isHidden = true
-            cell.valueLabel.text = nil
-            cell.label.text = text
-            cell.label.isHidden = false
-            cell.button.isHidden = false
-            cell.button.indexPath = indexPath
-            cell.button.addTarget(self, action: #selector(tapButton), for: .touchUpInside)
-            cell.rightIcon.icon.image = nil
-            cell.rightIcon.isHidden = true
-            cell.accessoryType = .none
-        case let .presetLink(presetName):
-            if let item = PresetClient().getItemFromName(name: presetName),
-               let icon = item.icon
-            {
-                cell.icon.icon.image = UIImage(named: icon)
-                cell.icon.backView.backgroundColor = .white
-                cell.icon.isHidden = false
-            } else {
-                cell.icon.isHidden = true
-                cell.icon.icon.image = nil
-            }
-            cell.keyLabel.isHidden = true
-            cell.keyLabel.text = nil
-            cell.valueLabel.isHidden = true
-            cell.valueLabel.text = nil
-            cell.label.isHidden = false
-            cell.label.text = presetName
-            cell.button.isHidden = false
-            cell.button.selectClosure = nil
-            cell.button.indexPath = indexPath
-            cell.button.addTarget(self, action: #selector(tapButton), for: .touchUpInside)
-            cell.rightIcon.icon.image = nil
-            cell.rightIcon.isHidden = true
-            cell.accessoryType = .disclosureIndicator
-        default:
-            cell.icon.isHidden = true
-            cell.icon.icon.image = nil
-            cell.keyLabel.isHidden = true
-            cell.keyLabel.text = nil
-            cell.valueLabel.isHidden = true
-            cell.valueLabel.text = nil
-            cell.label.isHidden = true
-            cell.label.text = nil
-            cell.button.isHidden = true
-            cell.button.selectClosure = nil
-            cell.accessoryType = .none
-            cell.backgroundColor = .red
+            cell.configure(title: text)
+        case let .presetLink(name):
+            cell.configure(title: name, symbol: "tag", link: true)
+        case .reference, .item:
+            cell.configure(title: "Unavailable")
         }
         return cell
     }
-    
-    //  Deleting a previously entered tag.
-    func tableView(_: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
-        var tagKey: String?
-        let data = item.elements[indexPath.row]
-        switch data {
-        case .link(_), .label(_), .presetLink(_), .reference, .item:
-            return nil
-        case let .key(key, _):
-            tagKey = key
-        case let .check(key, _, _):
-            tagKey = key
-        case let .combo(key, _, _):
-            tagKey = key
-        case let .multiselect(key, _, _):
-            tagKey = key
-        case let .text(_, key):
-            tagKey = key
+
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        guard let catalog else { return }
+        switch elements[indexPath.row] {
+        case let .link(wiki):
+            guard let url = URL(string: "https://wiki.openstreetmap.org/wiki/" + wiki) else { return }
+            present(SFSafariViewController(url: url), animated: true)
+        case let .presetLink(name):
+            guard let related = PresetClient().getItemFromName(name: name) else { return }
+            catalog.pushViewController(ItemTagsViewController(item: related), animated: true)
+        case let .multiselect(key, values, _):
+            let controller = MultiSelectViewController(values: values, key: key, inputValue: catalog.objectProperties[key])
+            controller.callbackClosure = { [weak self] in self?.set($0, for: key) }
+            catalog.pushViewController(controller, animated: true)
+        case let .text(_, key), let .combo(key, _, _):
+            edit(key)
+        case let .key(key, value):
+            set(catalog.objectProperties[key] == value ? nil : value, for: key)
+        case let .check(key, _, value):
+            let yes = value ?? "yes"
+            set(catalog.objectProperties[key] == yes ? nil : yes, for: key)
+        default:
+            break
         }
-        let deleteAction = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, completionHandler in
-            guard let self = self,
-                  let key = tagKey,
-                  let navController = self.navigationController as? CategoryNavigationController else { return }
-            navController.objectProperties.removeValue(forKey: key)
-            self.tableView.reloadData()
-            completionHandler(true)
-        }
-        let configuration = UISwipeActionsConfiguration(actions: [deleteAction])
-        return configuration
     }
-    
-//    func tableView(_: UITableView, didSelectRowAt indexPath: IndexPath) {
-//        guard let navController = navigationController as? CategoryNavigationController,
-//              let cell = tableView.cellForRow(at: indexPath) as? ItemCell else { return }
-//        let data = item.elements[indexPath.row]
-//        switch data {
-//        case let .link(wiki):
-//            let str = "https://wiki.openstreetmap.org/wiki/" + wiki
-//            guard let url = URL(string: str) else { return }
-//            let svc = SFSafariViewController(url: url)
-//            tableView.deselectRow(at: indexPath, animated: true)
-//            present(svc, animated: true, completion: nil)
-//        case let .presetLink(presetName):
-//            guard let item = getItemFromName(name: presetName) else { return }
-//            let vc = ItemTagsViewController(item: item)
-//            navigationController?.pushViewController(vc, animated: true)
-//        case let .multiselect(key, values, _):
-//            let vc = MultiSelectViewController(values: values, key: key, inputValue: navController.objectProperties[key])
-//            vc.callbackClosure = { [weak self] newValue in
-//                guard let self = self else { return }
-//                self.navigationController?.setToolbarHidden(false, animated: false)
-//                if let value = newValue {
-//                    navController.objectProperties[key] = value
-//                } else {
-//                    navController.objectProperties.removeValue(forKey: key)
-//                }
-//                self.tableView.reloadData()
-//            }
-//            navigationController?.setToolbarHidden(true, animated: false)
-//            navigationController?.pushViewController(vc, animated: true)
-//        case .combo(_, _, _), .text(_, _), .key:
-//            guard let key = cell.keyLabel.text else { return }
-//            navigationController?.setToolbarHidden(true, animated: true)
-//            addTagView.keyField.text = key
-//            addTagView.keyField.isUserInteractionEnabled = false
-//            addTagView.valueField.text = cell.valueLabel.text
-//            addTagView.isHidden = false
-//            addTagView.valueField.becomeFirstResponder()
-//        case let .check(key, _, _):
-//            navigationController?.setToolbarHidden(true, animated: true)
-//            addTagView.keyField.text = key
-//            addTagView.keyField.isUserInteractionEnabled = false
-//            addTagView.valueField.text = cell.valueLabel.text
-//            addTagView.isHidden = false
-//            addTagView.valueField.becomeFirstResponder()
-//        default:
-//            tableView.deselectRow(at: indexPath, animated: true)
-//            return
-//        }
-//    }
+
+    func tableView(_: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        let key: String
+        switch elements[indexPath.row] {
+        case let .key(k, _), let .check(k, _, _), let .combo(k, _, _), let .multiselect(k, _, _), let .text(_, k):
+            key = k
+        default:
+            return nil
+        }
+        guard catalog?.objectProperties[key] != nil else { return nil }
+        let remove = UIContextualAction(style: .destructive, title: "Remove") { [weak self] _, _, done in
+            self?.set(nil, for: key)
+            done(true)
+        }
+        return UISwipeActionsConfiguration(actions: [remove])
+    }
 }
